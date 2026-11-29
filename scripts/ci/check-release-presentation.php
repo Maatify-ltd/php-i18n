@@ -68,7 +68,7 @@ $liveSupport = 'I18n has no Published Stable release or Stable support line.';
 foreach (['README.md', 'SECURITY.md', 'llms.txt', 'I18N_PACKAGE_REFERENCE.md', 'docs/guides/USAGE_GUIDE.md'] as $path) {
     $content = $documents[$path];
     $claimsStableSupport = preg_match('/\b(?:is|now)\s+(?:a\s+)?supported Stable\b/i', $content) === 1
-        || preg_match('/\bStable\h+support\h+is\h+(?:now\h+)?available\b/i', $content) === 1;
+        || preg_match('/\bStable\s+support\s+is\s+(?:now\s+)?available\b/i', $content) === 1;
     if ($published) {
         if (!str_contains($content, $liveState) || !str_contains($content, $liveSupport)
             || str_contains($content, $candidateState) || $claimsStableSupport) {
@@ -91,10 +91,11 @@ $install = 'composer require maatify/php-i18n:' . $target . '@RC';
 $resolutionCondition = 'resolves once `' . $target . '` is published on Packagist.';
 foreach (['README.md', 'docs/guides/USAGE_GUIDE.md'] as $path) {
     preg_match_all('~^[ \t]*composer require[^\r\n]*\bmaatify/php-i18n[^\r\n]*$~m', $documents[$path], $commands);
+    $shellExamples = str_replace(["\\\r\n", "\\\n"], '', $documents[$path]);
     // Count command examples in Markdown prose and block prefixes as well as raw shell lines.
     $installExamples = preg_match_all(
         '~(?<![\w.-])composer\h+require\h+(?=[^\r\n`]*\bmaatify/php-i18n(?![\w.-]))~i',
-        $documents[$path],
+        $shellExamples,
     );
     if ($commands[0] !== [$install] || $installExamples !== 1
         || str_contains($documents[$path], $resolutionCondition) === $published) {
