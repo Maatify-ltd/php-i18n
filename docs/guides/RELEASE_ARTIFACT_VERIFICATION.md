@@ -6,7 +6,7 @@ From a Git checkout with PHP, Composer, tar, diff, and jq available, select the 
 bash scripts/ci/verify-release-artifact.sh <candidate-sha>
 ```
 
-The script uses a clean checkout of the selected commit, builds Git and Composer archives, checks the extracted files, and records the target, full SHA, and exit status. The Quality job runs the same procedure on the PR head or the pushed commit. Its log retains the result. The script also adds synthetic credential, dependency, and development files to its disposable checkout and verifies that the resulting Composer archive matches the clean archive.
+The script uses a clean checkout of the selected commit, builds Git and Composer archives, checks the extracted files, and records the target, full SHA, and exit status. The Quality job runs the same procedure on its exact checkout. For a pull request, that is the GitHub integration commit containing the proposed changes and their current base. For a push to `main`, it is the pushed commit. The log retains the SHA and result. The script also adds synthetic credential, dependency, and development files to its disposable checkout and verifies that the resulting Composer archive matches the clean archive.
 
 The verifier runs the qualification-mode presentation check against both archives. The checkout documentation check also accepts a consistently recorded publication state, which requires separate external confirmation.
 

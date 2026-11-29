@@ -97,11 +97,9 @@ jobs:
 
       - name: Release archive verification
         env:
-          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CANDIDATE_SHA: ${{ github.sha }}
         run: |
-          if ! git cat-file -e "${CANDIDATE_SHA}^{commit}"; then
-            git fetch --no-tags origin "${CANDIDATE_SHA}"
-          fi
+          test "$(git rev-parse HEAD)" = "${CANDIDATE_SHA}"
           bash scripts/ci/verify-release-artifact.sh "${CANDIDATE_SHA}"
 
   unit:
