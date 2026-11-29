@@ -4,7 +4,7 @@
 - **Status:** ACTIVE
 - **Date:** 2026-11-29
 - **Decision Authority:** The Package Owner authorized adopting Stable Persistence 1.0.0 and implementing the agreed Phase 3 scope on the [release roadmap](https://github.com/Maatify-ltd/php-i18n/issues/28).
-- **Scope:** Shared PDO capabilities in `maatify/php-i18n`, with the existing public runtime and Host transaction contracts.
+- **Scope:** Shared PDO capabilities, the public runtime and Host transaction contracts, and the RC.2 cache migration in `maatify/php-i18n`.
 - **Canonical Contract / Current Owner:** [Package Reference](../../I18N_PACKAGE_REFERENCE.md).
 - **Supersedes:** [ADR-023](ADR-023-persistence-rc2-pin.md).
 
@@ -22,4 +22,10 @@ Use Persistence's static sort profiles for the Grid's two sort keys. [ADR-025](A
 
 ## Consequences
 
-A fresh consumer can require the I18n RC with its own RC allowance while resolving Persistence transitively as Stable. Verify the actual lowest and latest eligible dependency resolutions and exercise the public contracts in a separate Composer root. Previously published I18n artifacts retain their original dependency constraints. Consumers that store Persistence enum cases as native PHP serialized data should follow the [Persistence RC.2 migration guide](https://github.com/Maatify-ltd/php-persistence/blob/c6aeab8863aa34a43387d0698c42e50841cfa263/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
+A fresh consumer can require the I18n RC with its own RC allowance while resolving Persistence transitively as Stable. Verify the actual lowest and latest eligible dependency resolutions and exercise the public contracts in a separate Composer root. Previously published I18n artifacts retain their original dependency constraints.
+
+### Approved RC.2 cache migration
+
+The [Package Owner's F4 approval](https://github.com/Maatify-ltd/php-i18n/issues/28#issuecomment-7255033297) covers the incompatibility of PHP-native serialized `PageResultDTO` and `SortDirectionEnum` cache entries when upgrading to Persistence Stable. It applies to entries written by the Persistence RC.1 dependency resolved by I18n RC.2 and to entries written by Hosts using Persistence RC.2 directly.
+
+To discard the cache, clear the affected entries before upgrading and rebuild them with the upgraded installation. To retain cached values, deserialize entries with the original installation before upgrading and store pages as JSON and directions as the backing strings `ASC` and `DESC`. Page JSON and these backing strings retain their existing contract. Assess any direct reliance on enum case names, `cases()`, or reflection separately when found. See the cache migration instructions near the install command in the [I18n Usage Guide](../guides/USAGE_GUIDE.md) and the [Persistence migration guide](https://github.com/Maatify-ltd/php-persistence/blob/c6aeab8863aa34a43387d0698c42e50841cfa263/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
