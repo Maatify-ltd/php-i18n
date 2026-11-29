@@ -17,8 +17,8 @@ final class InvalidLanguageCodeException extends I18nBusinessRuleException
     {
         parent::__construct(
             sprintf(
-                'Invalid language code (length=%d): must be valid UTF-8 with at most 16 characters'
-                . ' and at least one character other than Unicode whitespace or NUL.',
+                'Invalid language code (length=%d): must be valid UTF-8 with at most 16 characters,'
+                . ' and neither Unicode whitespace-only nor empty under the RC.2 trim check.',
                 strlen($languageCode),
             ),
         );

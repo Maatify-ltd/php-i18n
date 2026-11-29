@@ -109,14 +109,16 @@ final class ExactLanguageWritesMigrationTest extends MysqlIntegrationTestCase
                 "INSERT INTO maa_i18n_translations (id, key_id, language_code, value, type, created_at, updated_at)
                  VALUES (1, 1, 'ar ', 'Opaque value  ', 'client.text ', '2026-01-02 03:04:05', '2026-02-03 04:05:06'),
                         (2, 1, 'AR', '', NULL, '2026-01-02 03:04:05', NULL),
-                        (3, 1, NULL, 'Neutral', 'client.text', '2026-01-02 03:04:05', NULL)",
+                        (3, 1, NULL, 'Neutral', 'client.text', '2026-01-02 03:04:05', NULL),
+                        (4, 1, CONVERT(0x00C2A0 USING utf8mb4), 'Legacy mixed code', NULL, '2026-01-02 03:04:05', NULL)",
             );
             $pdo->exec(
                 "INSERT INTO maa_i18n_domain_language_summary
                     (scope, domain, language_code, total_keys, translated_count, missing_count, updated_at)
-                 VALUES ('ct', 'home', 'ar ', 1, 1, 0, '2026-01-01 00:00:00')",
+                 VALUES ('ct', 'home', 'ar ', 1, 1, 0, '2026-01-01 00:00:00'),
+                        ('ct', 'home', CONVERT(0x00C2A0 USING utf8mb4), 1, 1, 0, '2026-01-01 00:00:00')",
             );
-            $pdo->exec('INSERT INTO maa_i18n_key_stats (key_id, translated_count) VALUES (1, 3)');
+            $pdo->exec('INSERT INTO maa_i18n_key_stats (key_id, translated_count) VALUES (1, 4)');
 
             $translationBytes = 'SELECT id, key_id, HEX(language_code), HEX(value), HEX(type), created_at, updated_at
                                  FROM maa_i18n_translations ORDER BY id';
@@ -131,11 +133,11 @@ final class ExactLanguageWritesMigrationTest extends MysqlIntegrationTestCase
                 ["UPDATE maa_i18n_translations SET language_code = CONVERT(CHAR(0) USING utf8mb4) WHERE id = 1",
                     "UPDATE maa_i18n_translations SET language_code = 'ar ', updated_at = '2026-02-03 04:05:06' WHERE id = 1",
                     'chk_i18n_language_upgrade_requires_valid_codes'],
-                ["UPDATE maa_i18n_domain_language_summary SET language_code = CONVERT(0xC285 USING utf8mb4)",
-                    "UPDATE maa_i18n_domain_language_summary SET language_code = 'ar ', updated_at = '2026-01-01 00:00:00'",
+                ["UPDATE maa_i18n_domain_language_summary SET language_code = CONVERT(0xC285 USING utf8mb4) WHERE id = 1",
+                    "UPDATE maa_i18n_domain_language_summary SET language_code = 'ar ', updated_at = '2026-01-01 00:00:00' WHERE id = 1",
                     'chk_i18n_language_upgrade_requires_valid_codes'],
-                ["UPDATE maa_i18n_domain_language_summary SET language_code = CONVERT(0x0020C2A0 USING utf8mb4)",
-                    "UPDATE maa_i18n_domain_language_summary SET language_code = 'ar ', updated_at = '2026-01-01 00:00:00'",
+                ["UPDATE maa_i18n_domain_language_summary SET language_code = CONVERT(0x002009 USING utf8mb4) WHERE id = 1",
+                    "UPDATE maa_i18n_domain_language_summary SET language_code = 'ar ', updated_at = '2026-01-01 00:00:00' WHERE id = 1",
                     'chk_i18n_language_upgrade_requires_valid_codes'],
                 ["UPDATE maa_i18n_scopes SET is_active = 2 WHERE code = 'ct'",
                     "UPDATE maa_i18n_scopes SET is_active = 1 WHERE code = 'ct'",
@@ -183,12 +185,13 @@ final class ExactLanguageWritesMigrationTest extends MysqlIntegrationTestCase
 
             $this->rebuilder->fullRebuild();
             self::assertSame($before[0], $this->snapshot($pdo, $translationBytes)[0]);
-            self::assertSame(3, $this->scalarInt('SELECT translated_count FROM maa_i18n_key_stats WHERE key_id = 1'));
+            self::assertSame(4, $this->scalarInt('SELECT translated_count FROM maa_i18n_key_stats WHERE key_id = 1'));
             $this->upsert('ar', 1, 'Without trailing space', null);
             self::assertSame('Opaque value  ', $this->reader->getValue('ar ', 'ct', 'home', 'legacy'));
             self::assertSame('Without trailing space', $this->reader->getValue('ar', 'ct', 'home', 'legacy'));
             self::assertSame('', $this->reader->getValue('AR', 'ct', 'home', 'legacy'));
             self::assertSame('Neutral', $this->reader->getValue(null, 'ct', 'home', 'legacy'));
+            self::assertSame('Legacy mixed code', $this->reader->getValue("\0\u{00A0}", 'ct', 'home', 'legacy'));
         } finally {
             $pdo->exec('USE `' . self::schemaName() . '`');
             $pdo->exec('DROP DATABASE `' . $schema . '`');

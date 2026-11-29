@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Propagate Ordering storage failures as `I18nStorageException` with the original Persistence cause. An unconfirmed move settlement raises a storage error before any absence check. A thrown `PDOException` retains its identity.
 - Protect language re-keying from stale snapshots and concurrent translation writers.
-- Preserve trailing spaces in language identity and reject codes consisting only of whitespace or NUL bytes.
+- Preserve trailing spaces and valid RC.2 codes containing NUL and non-breaking space. Reject Unicode whitespace-only codes and codes that are empty under the RC.2 `trim()` check.
 - Keep translated counts correct on unchanged upserts with PDO found-rows enabled.
 - Reject stored integers and generated IDs outside the PHP integer range.
 - Refresh translation coverage in the current scope and domain when a Host transaction started before the key moved.

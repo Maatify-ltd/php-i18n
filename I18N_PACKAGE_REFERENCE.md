@@ -83,7 +83,7 @@ The language is an exact, nullable, Host-owned `language_code`.
 - A non-null code is the **exact scope of that code**. Reading `'ar'` never returns an `'ar-EG'`, `'en'` or `null`-scope value; reading `null` never returns a language row.
 - **No fallback, default or wildcard** exists anywhere in the Package.
 - **No normalization:** codes are stored as given; MySQL compares codes using `utf8mb4_0900_bin` (NO PAD). `'ar'`, `'AR'`, and `'ar '` are distinct identities.
-- **Technical validity only:** a non-null code must be valid UTF-8, contain at least one character other than Unicode whitespace or NUL, and be at most 16 characters (`LanguageCode::MAX_LENGTH`). The exact supplied code is preserved; I18n never trims, lowercases or otherwise normalizes it. Whether the code names a real, active or supported language is Host policy and is never checked.
+- **Technical validity only:** a non-null code must be valid UTF-8, contain 1–16 characters (`LanguageCode::MAX_LENGTH`), and be neither Unicode whitespace-only nor empty under RC.2's PHP `trim()` check (NUL, horizontal tab, line feed, vertical tab, carriage return and space). The check preserves accepted bytes exactly. For example, NUL followed by a non-breaking space remains a valid exact code. Whether the code names a real, active or supported language is Host policy and is never checked.
 - **Invalid code:** writes and command construction throw `InvalidLanguageCodeException`; consumer reads (`TranslationReadService`, `TranslationDomainReadService`) are fail-soft and return `null` or an empty DTO. Repository storage failures propagate; they are never converted into misses ([section 6.3](#63-storage-failure-contract)).
 - **Empty value:** the empty string is a valid, authoritative translation value. It is not a missing translation.
 - **Identity:** `(key_id, language_code)` is unique and NULL-safe through the generated `language_code_identity` column.
@@ -241,7 +241,7 @@ Self-validating `final readonly` intents. Invalid input throws `I18nInvalidArgum
 
 ### 5.8 Criteria (`Management\Criteria`)
 
-All carry a `PageRequest $page = new PageRequest()`. Empty required codes and non-positive supplied ID filters throw `I18nInvalidArgumentException`. Language-code criteria accept valid UTF-8 non-empty, non-whitespace code strings up to 16 characters. List filters require a PHP list of code strings and allow an empty list. They preserve case and every character of the supplied code.
+All carry a `PageRequest $page = new PageRequest()`. Empty required codes and non-positive supplied ID filters throw `I18nInvalidArgumentException`. Language-code criteria accept non-null codes under the [exact language-code contract](#4-language-code-contract) and reject invalid codes with `I18nInvalidArgumentException`. List filters require a PHP list of code strings and allow an empty list. They preserve case and every character of the supplied code.
 
 | Criteria | Inputs |
 |---|---|

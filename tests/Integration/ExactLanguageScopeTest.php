@@ -140,7 +140,7 @@ final class ExactLanguageScopeTest extends MysqlIntegrationTestCase
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM maa_i18n_translations'));
     }
 
-    public function testFreshStorageRejectsLanguageCodesContainingOnlyNullBytesAndWhitespace(): void
+    public function testFreshStorageRejectsWhitespaceOnlyAndLegacyTrimEmptyLanguageCodes(): void
     {
         $keyId = $this->createKey('ct', 'home', 'title');
         $translations = $this->pdo()->prepare(
@@ -151,11 +151,11 @@ final class ExactLanguageScopeTest extends MysqlIntegrationTestCase
         );
         self::assertNotFalse($translations);
         self::assertNotFalse($summary);
-        foreach (["\0", "\0 \t\u{00A0}"] as $code) {
+        foreach (["\0", "\0 \t\v\n\r", "\u{00A0}\u{0085}\u{2028}\f"] as $code) {
             foreach ([[$translations, [$keyId, $code]], [$summary, [$code]]] as [$statement, $params]) {
                 try {
                     $statement->execute($params);
-                    self::fail('Expected storage to reject a code made only of NUL and whitespace.');
+                    self::fail('Expected storage to reject a whitespace-only or legacy trim-empty code.');
                 } catch (PDOException $failure) {
                     self::assertSame(3819, $failure->errorInfo[1] ?? null);
                 }
@@ -177,6 +177,24 @@ final class ExactLanguageScopeTest extends MysqlIntegrationTestCase
         self::assertSame(['610072', '610072'], $statement->fetch(PDO::FETCH_NUM));
         self::assertSame('Embedded NUL', $this->reader->getValue("a\0r", 'ct', 'home', 'title'));
         self::assertSame('Plain', $this->reader->getValue('ar', 'ct', 'home', 'title'));
+    }
+
+    public function testFreshStoragePreservesLegacyCodesWithNullAndUnicodeWhitespace(): void
+    {
+        $keyId = $this->createKey('ct', 'home', 'title');
+        $database = $this->pdo();
+        $select = $database->prepare('SELECT HEX(language_code_identity) FROM maa_i18n_translations WHERE id = ?');
+        self::assertNotFalse($select);
+
+        foreach (["\0\u{00A0}", "\0\u{0085}", "\0\u{2028}", "\0\f"] as $code) {
+            $hex = strtoupper(bin2hex($code));
+            $id = $this->upsert($code, $keyId, $hex, null);
+            $select->execute([$id]);
+            self::assertSame($hex, $select->fetchColumn());
+            self::assertSame($hex, $this->reader->getValue($code, 'ct', 'home', 'title'));
+        }
+
+        self::assertSame(4, $this->scalarInt('SELECT COUNT(*) FROM maa_i18n_domain_language_summary'));
     }
 
     public function testWriteForAnUnknownKeyStillFailsHard(): void

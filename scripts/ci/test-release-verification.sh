@@ -64,7 +64,9 @@ for document in README.md docs/guides/USAGE_GUIDE.md; do
     for competing_install in \
         "composer require maatify/php-i18n:$prior@RC" \
         "Alternatively, run \`composer require maatify/php-i18n:$prior@RC\`." \
-        "> composer require maatify/php-i18n:$prior@RC"; do
+        "> composer require maatify/php-i18n:$prior@RC" \
+        "composer --no-plugins require maatify/php-i18n:$prior@RC maatify/php-persistence:1.0.0-rc.1@RC" \
+        "Alternatively, run \`composer -d '/tmp/example app' --no-plugins require maatify/php-i18n:$prior@RC\`."; do
         printf '\n%s\n' "$competing_install" >> "$candidate/$document"
         expect_failure "$document: require one exact I18n-only RC install command" check qualified
         cp "$qualified/$document" "$candidate/$document"
@@ -82,7 +84,8 @@ cp "$qualified/SECURITY.md" "$candidate/SECURITY.md"
 printf '\nI18n 1.0.0 is a supported Stable release.\n' >> "$candidate/SECURITY.md"
 expect_failure 'SECURITY.md: keep exact artifact identity' check qualified
 cp "$qualified/SECURITY.md" "$candidate/SECURITY.md"
-for stable_claim in 'Stable support is now available.' $'Stable support is\nnow available.'; do
+stable_claims=('Stable support is now available.' $'Stable support is\nnow available.' 'I18n now offers Stable support.')
+for stable_claim in "${stable_claims[@]}"; do
     printf '\n%s\n' "$stable_claim" >> "$candidate/SECURITY.md"
     expect_failure 'SECURITY.md: keep exact artifact identity' check qualified
     cp "$qualified/SECURITY.md" "$candidate/SECURITY.md"
@@ -99,7 +102,7 @@ sed "s/^## \[1\.0\.0-rc\.3\]$/## [$target] - 2026-01-01/" "$qualified/CHANGELOG.
 printf '[%s]: %s%s\n' "$target" "$github" "$target" >> "$candidate/CHANGELOG.md"
 check checkout
 expect_failure 'require one exact RC.3 entry' check qualified
-for stable_claim in 'Stable support is now available.' $'Stable support is\nnow available.'; do
+for stable_claim in "${stable_claims[@]}"; do
     printf '\n%s\n' "$stable_claim" >> "$candidate/SECURITY.md"
     expect_failure 'SECURITY.md: show current availability' check checkout
     printf '%s\n' "$live_state" > "$candidate/SECURITY.md"

@@ -242,8 +242,8 @@ CREATE TABLE maa_i18n_keys (
  * - language_code NULL  = exact unlocalized scope
  * - language_code 'ar'  = exact 'ar' scope
  * - No fallback / default / wildcard semantics
- * - Non-NULL code: valid UTF-8, <= 16 characters, with at least one
- *   character other than Unicode whitespace or NUL
+ * - Non-NULL code: valid UTF-8, <= 16 characters, neither Unicode
+ *   whitespace-only nor empty under RC.2's PHP trim check
  * - Code is stored as-is (NO PAD binary collation);
  *   no normalization
  * - Only FK is the internal key_id -> maa_i18n_keys. NO FK to any
@@ -294,9 +294,8 @@ CREATE TABLE maa_i18n_translations (
         CHECK (language_code IS NULL OR (
             CHAR_LENGTH(language_code) BETWEEN 1 AND 16
             AND language_code NOT REGEXP CONCAT(
-                '^[[:space:]', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
-                CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
-                CONVERT(0xC285 USING utf8mb4), CONVERT(CHAR(92) USING utf8mb4), 'p{Z}]*$'
+                '^(?:[[:space:]]*|[', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
+                CONVERT(0x090A0B0D20 USING utf8mb4), ']*)', CONVERT(CHAR(92) USING utf8mb4), 'z'
             )
         )),
     CONSTRAINT chk_maa_i18n_translations_type
@@ -394,9 +393,8 @@ CREATE TABLE maa_i18n_domain_language_summary (
         CHECK (language_code IS NULL OR (
             CHAR_LENGTH(language_code) BETWEEN 1 AND 16
             AND language_code NOT REGEXP CONCAT(
-                '^[[:space:]', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
-                CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
-                CONVERT(0xC285 USING utf8mb4), CONVERT(CHAR(92) USING utf8mb4), 'p{Z}]*$'
+                '^(?:[[:space:]]*|[', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
+                CONVERT(0x090A0B0D20 USING utf8mb4), ']*)', CONVERT(CHAR(92) USING utf8mb4), 'z'
             )
         ))
 ) ENGINE=InnoDB
