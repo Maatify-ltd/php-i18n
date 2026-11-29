@@ -12,13 +12,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- Pin Ordering, Pagination and Transactions to `maatify/php-persistence:1.0.0-rc.2`.
+- Use Stable `maatify/php-persistence:^1.0` for Ordering, Pagination and Transactions. I18n remains an RC and is the only package that needs an explicit RC allowance for a clean installation.
+- PHP-native cached Persistence page DTOs and sort directions require migration from RC.2. Clear and rebuild the cache, or decode entries with the previous installation and store JSON or backing strings before switching to Stable. Page JSON and the `ASC`/`DESC` backing strings remain compatible.
 
 ### Fixed
 
-- Propagate Ordering storage failures as `I18nStorageException` with the original Persistence cause.
+- Propagate Ordering storage failures as `I18nStorageException` with the original Persistence cause. An unconfirmed move settlement raises a storage error before any absence check. A thrown `PDOException` retains its identity.
 - Protect language re-keying from stale snapshots and concurrent translation writers.
-- Preserve trailing spaces in language identity and reject whitespace-only language codes.
+- Preserve trailing spaces and valid RC.2 codes containing NUL and non-breaking space. Reject Unicode whitespace-only codes and codes that are empty under the RC.2 `trim()` check.
 - Keep translated counts correct on unchanged upserts with PDO found-rows enabled.
 - Reject stored integers and generated IDs outside the PHP integer range.
 - Refresh translation coverage in the current scope and domain when a Host transaction started before the key moved.

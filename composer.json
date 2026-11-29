@@ -39,7 +39,7 @@
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
         "maatify/exceptions": "^1.1",
-        "maatify/php-persistence": "1.0.0-rc.2 <=1.0.0-rc.2",
+        "maatify/php-persistence": "^1.0",
         "maatify/shared-common": "^1.0",
         "php": ">=8.4.27 <8.5.0 || >=8.5.12 <8.6.0"
     },
@@ -145,6 +145,7 @@
             "/docs/decisions",
             "/schema/migrations/2026-10-02-translation-type.sql",
             "/tests/Fixtures/Schema/schema.pre-s1.i18n.sql",
+            "/tests/Fixtures/Schema/schema.rc2.i18n.sql",
             "/tests/Integration/TranslationTypeMigrationTest.php",
             "/tests/Integration/ExactLanguageWritesMigrationTest.php"
         ]

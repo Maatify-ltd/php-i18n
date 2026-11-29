@@ -29,7 +29,7 @@ exact, nullable, Host-owned `language_code` (see the [Package Reference](I18N_PA
 ### `maa_i18n_translations`
 *   **Purpose:** Text values, one row per exact `(key_id, language_code)`.
 *   **Columns:** `id`, `key_id` (FK -> maa_i18n_keys), `language_code` (`VARCHAR(16) NULL`, binary collation), `language_code_identity` (generated `COALESCE(language_code, '')`), `value`, nullable exact `type` (`VARCHAR(32)`, binary collation), `created_at`, `updated_at`.
-*   **Constraint:** Unique `(key_id, language_code_identity)` (NULL-safe); CHECK: `language_code` is NULL or non-empty/non-whitespace and <= 16 chars; `type` is NULL or non-empty/non-whitespace and <= 32 chars. `type` has no index and is not part of identity.
+*   **Constraint:** Unique `(key_id, language_code_identity)` (NULL-safe); CHECK: `language_code` follows the [exact language-code contract](I18N_PACKAGE_REFERENCE.md#4-language-code-contract); `type` is NULL or non-empty/non-whitespace and <= 32 chars. `type` has no index and is not part of identity.
 *   **Semantics:** `NULL` language code = exact unlocalized scope; a code = exact scope of that code. `type` is optional opaque consumer-defined metadata; `value` remains authoritative and is not interpreted. No fallback, default or wildcard. No FK/JOIN to any Host language table.
 
 ### `maa_i18n_domain_language_summary`
@@ -71,8 +71,8 @@ The policy governs key creation, key renames and domain reads. In `STRICT`, both
 
 ### Transactions, concurrency, storage failures
 *   **Runner-backed operations:** translation writes, scope and domain mutations other than moves, assignments, and full stats rebuilds use `maatify/php-persistence` `TransactionRunnerInterface` (`PdoTransactionRunner`): no outer TX -> the runner owns begin / commit / rollback; active outer TX -> participate only, never commit or roll back the caller's, original `Throwable` preserved. Atomic composition requires the same PDO connection.
-- **Scope and domain moves:** `MysqlGovernanceTableSupport` wraps the reorder and follow-up locking read in `PdoTransactionRunner`. `ScopedOrderingManager` performs the reorder.
-- **Preview operations:** the repository uses the Host-supplied PDO directly and joins an open transaction on that connection. The Host controls begin, commit, and rollback.
+- **Scope and domain moves:** `MysqlGovernanceTableSupport` uses `PdoTransactionRunner` around `ScopedOrderingManager`. It checks target existence under the same lock only when the reorder returns `false`. A transaction-control failure from the reorder becomes `I18nStorageException` with its original cause and skips the follow-up read. The transaction owner resolves the connection state.
+- **Preview operations:** activation uses `PdoSavepointTransactionRunner` on the Host-supplied PDO. It owns the transaction when none is active and uses an operation-local savepoint in an existing Host transaction. The Host controls the outcome of its outer transaction.
 *   **Ordering concurrency:** creates and moves acquire a reserved lock per governance table before invoking Persistence. The lock serializes allocation in an empty table and belongs to the active transaction.
 *   **Failure contract:** a genuine "no row" is `null` / empty / `false`. A thrown `PDOException` propagates unchanged; a non-throwing PDO failure state (`prepare` / `execute` / `fetch` failing under a non-exception error mode) becomes `I18nStorageException`. Neither can masquerade as a miss, an empty list or a policy denial. `PDO::ERRMODE_EXCEPTION` is the supported mode.
 *   Every package exception implements `Maatify\I18n\Exception\I18nExceptionInterface`; external `PDOException`s are not forced to.
@@ -83,7 +83,7 @@ The policy governs key creation, key renames and domain reads. In `STRICT`, both
     *   Creates/Renames Keys.
     *   Upserts / Deletes Translations of an exact `?string $languageCode`.
     *   `rekeyLanguageCode(old, new)`: explicit, transactional language-code identity migration (called by the Host when it renames a language code).
-*   **Behavior:** Fail-Hard (Throws Exceptions). Validates only the technical code contract (non-empty, <= 16), never the language semantically.
+*   **Behavior:** Fail-Hard (Throws Exceptions). Validates the [technical language-code rules](I18N_PACKAGE_REFERENCE.md#4-language-code-contract); the Host validates language semantics.
 
 ### `TranslationReadService`
 *   **Role:** The Reader (Single Value).
@@ -114,7 +114,7 @@ The package utilizes a **Strong Consistency** model.
 ## 4. Dependencies
 
 *   **Internal:** none on language data. No language registry repository, service, DTO or exception; no FK/JOIN to any language table.
-*   **External:** PDO (Database), `maatify/shared-common` (Clock), `maatify/exceptions`, `maatify/php-persistence` `1.0.0-rc.2` (transactions, ordering, pagination).
+*   **External:** PDO (Database), `maatify/shared-common` (Clock), `maatify/exceptions`, `maatify/php-persistence:^1.0` (transactions, ordering, pagination).
 *   **Optional:** `php-di/php-di` + `psr/container` only for `Adapter/PhpDi/I18nBindings` (Composer `suggest`; the Core never loads them).
 
 ## 5. Host Responsibilities

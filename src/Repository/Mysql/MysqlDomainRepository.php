@@ -342,7 +342,16 @@ final readonly class MysqlDomainRepository implements DomainRepositoryInterface
         $this->support->lockOrderingScope();
     }
 
-    /** Delegate the move to maatify/php-persistence; false means the domain row is missing. */
+    /**
+     * Delegate the move to maatify/php-persistence.
+     *
+     * @return bool false only when the domain row is missing
+     * @throws \Maatify\I18n\Exception\I18nStorageException if Ordering reports an execution or control failure,
+     *         the follow-up read fails without throwing, or the existing target did not move
+     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException
+     *         if the outer runner cannot start or commit its own transaction
+     * @throws PDOException if PDO throws
+     */
     public function moveToPosition(int $id, int $position): bool
     {
         return $this->support->moveToPosition($id, $position);

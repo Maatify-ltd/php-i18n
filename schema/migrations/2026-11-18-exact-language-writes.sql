@@ -8,16 +8,18 @@ CREATE TEMPORARY TABLE maa_i18n_exact_language_preflight (
     CONSTRAINT chk_i18n_upgrade_requires_valid_active_flags CHECK (invalid_active_flags = 0)
 );
 
-SET @i18n_whitespace_only = CONCAT(
-    '^[[:space:]', CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
-    CONVERT(0xC285 USING utf8mb4), CONVERT(CHAR(92) USING utf8mb4), 'p{Z}]*$'
+-- Reject Unicode whitespace-only and RC.2 trim-empty codes independently.
+-- The second class is PHP's default trim set: NUL, HT, LF, VT, CR, space.
+SET @i18n_invalid_language_code = CONCAT(
+    '^(?:[[:space:]]*|[', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
+    CONVERT(0x090A0B0D20 USING utf8mb4), ']*)', CONVERT(CHAR(92) USING utf8mb4), 'z'
 );
 INSERT INTO maa_i18n_exact_language_preflight (invalid_count)
 SELECT COUNT(*) FROM maa_i18n_translations
-WHERE language_code IS NOT NULL AND language_code REGEXP @i18n_whitespace_only;
+WHERE language_code IS NOT NULL AND language_code REGEXP @i18n_invalid_language_code;
 INSERT INTO maa_i18n_exact_language_preflight (invalid_count)
 SELECT COUNT(*) FROM maa_i18n_domain_language_summary
-WHERE language_code IS NOT NULL AND language_code REGEXP @i18n_whitespace_only;
+WHERE language_code IS NOT NULL AND language_code REGEXP @i18n_invalid_language_code;
 INSERT INTO maa_i18n_exact_language_preflight (invalid_active_flags)
 SELECT COUNT(*) FROM maa_i18n_scopes WHERE is_active NOT IN (0, 1);
 INSERT INTO maa_i18n_exact_language_preflight (invalid_active_flags)
@@ -37,8 +39,8 @@ ALTER TABLE maa_i18n_translations
         CHECK (language_code IS NULL OR (
             CHAR_LENGTH(language_code) BETWEEN 1 AND 16
             AND language_code NOT REGEXP CONCAT(
-                '^[[:space:]', CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
-                CONVERT(0xC285 USING utf8mb4), CONVERT(CHAR(92) USING utf8mb4), 'p{Z}]*$'
+                '^(?:[[:space:]]*|[', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
+                CONVERT(0x090A0B0D20 USING utf8mb4), ']*)', CONVERT(CHAR(92) USING utf8mb4), 'z'
             )
         ));
 
@@ -55,8 +57,8 @@ ALTER TABLE maa_i18n_domain_language_summary
         CHECK (language_code IS NULL OR (
             CHAR_LENGTH(language_code) BETWEEN 1 AND 16
             AND language_code NOT REGEXP CONCAT(
-                '^[[:space:]', CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
-                CONVERT(0xC285 USING utf8mb4), CONVERT(CHAR(92) USING utf8mb4), 'p{Z}]*$'
+                '^(?:[[:space:]]*|[', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
+                CONVERT(0x090A0B0D20 USING utf8mb4), ']*)', CONVERT(CHAR(92) USING utf8mb4), 'z'
             )
         ));
 

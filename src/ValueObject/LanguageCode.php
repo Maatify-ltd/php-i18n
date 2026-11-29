@@ -13,8 +13,8 @@ use Maatify\I18n\Exception\InvalidLanguageCodeException;
  * Holds either NULL (the exact unlocalized scope) or a technically valid exact
  * code. Construction validates the storage contract:
  *
- * - a non-NULL code must not be empty or whitespace-only and must be at most
- *   MAX_LENGTH characters;
+ * - a non-NULL code must be valid UTF-8, at most MAX_LENGTH characters,
+ *   and neither Unicode whitespace-only nor empty under RC.2's trim check;
  * - the code is never trimmed, lowercased or otherwise normalized;
  * - whether the code is a known / active / supported language is Host policy
  *   and is NOT checked here.
@@ -57,7 +57,8 @@ final readonly class LanguageCode
      */
     public static function tryFromNullable(?string $code): ?self
     {
-        if ($code !== null && (preg_match('/^[\p{Z}\x{0009}-\x{000D}\x{0085}]*$/uD', $code) !== 0
+        if ($code !== null && (trim($code) === ''
+            || preg_match('/^[\p{Z}\x{0009}-\x{000D}\x{0085}]*$/uD', $code) !== 0
             || mb_strlen($code, 'UTF-8') > self::MAX_LENGTH
         )) {
             return null;

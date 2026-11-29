@@ -83,7 +83,7 @@ The language is an exact, nullable, Host-owned `language_code`.
 - A non-null code is the **exact scope of that code**. Reading `'ar'` never returns an `'ar-EG'`, `'en'` or `null`-scope value; reading `null` never returns a language row.
 - **No fallback, default or wildcard** exists anywhere in the Package.
 - **No normalization:** codes are stored as given; MySQL compares codes using `utf8mb4_0900_bin` (NO PAD). `'ar'`, `'AR'`, and `'ar '` are distinct identities.
-- **Technical validity only:** a non-null code must not be empty, must not consist solely of Unicode whitespace and must be at most 16 UTF-8 characters (`LanguageCode::MAX_LENGTH`). The exact supplied code is preserved; I18n never trims, lowercases or otherwise normalizes it. Whether the code names a real, active or supported language is Host policy and is never checked.
+- **Technical validity only:** a non-null code must be valid UTF-8, contain 1–16 characters (`LanguageCode::MAX_LENGTH`), and be neither Unicode whitespace-only nor empty under RC.2's PHP `trim()` check (NUL, horizontal tab, line feed, vertical tab, carriage return and space). The check preserves accepted bytes exactly. For example, NUL followed by a non-breaking space remains a valid exact code. Whether the code names a real, active or supported language is Host policy and is never checked.
 - **Invalid code:** writes and command construction throw `InvalidLanguageCodeException`; consumer reads (`TranslationReadService`, `TranslationDomainReadService`) are fail-soft and return `null` or an empty DTO. Repository storage failures propagate; they are never converted into misses ([section 6.3](#63-storage-failure-contract)).
 - **Empty value:** the empty string is a valid, authoritative translation value. It is not a missing translation.
 - **Identity:** `(key_id, language_code)` is unique and NULL-safe through the generated `language_code_identity` column.
@@ -180,7 +180,7 @@ Also public:
 - `I18nScopeReadService(ScopeRepositoryInterface)`: `listScopes(): ScopeCollectionDTO`, `listActiveScopes(): ScopeCollectionDTO` (bounded governance lists in display order).
 - `I18nDomainReadService(DomainRepositoryInterface, DomainScopeRepositoryInterface)`: `listDomainsForScope(string $scopeCode): DomainCollectionDTO` (fail-soft: empty for an unknown scope; active domains assigned to the scope).
 
-`PageResultDTO` and `PageRequest` (in the `Maatify\PhpPersistence\Pagination` namespace tree) are owned by `maatify/php-persistence`; I18n only supplies filters, search, count alignment, row mapping and the sort keys below.
+`PageResultDTO` and `PageRequest` (in the `Maatify\PhpPersistence\Pagination` namespace tree) are owned by `maatify/php-persistence` (`^1.0`); I18n supplies filters, search, count alignment, row mapping and the sort keys below.
 
 | List | Allowed `sortBy` keys | Default sort |
 |---|---|---|
@@ -213,7 +213,7 @@ Constructor: `(I18nOperationalStatsRepositoryInterface)`. Read-only; the Host co
 | `keyCountByScope(): list<I18nStatCountDTO>` | keys per scope, most keys first, for scopes that have keys (`label` is the scope `name`) |
 | `summaryRowCount(): int` | rows held by the derived language summary (rebuild reporting) |
 | `scopeKeyCoverage(string $scopeCode): ScopeKeyCoverageDTO` | `totalKeys` of the domains assigned to the scope and the translated count per exact non-null code (`translatedByLanguage`) |
-| `domainCoverage(string $scopeCode, string $languageCode): list<DomainCoverageDTO>` | per-domain `totalKeys` / `translatedCount` of one scope for one exact code, most missing first then display order; domains of the scope that have keys only. Throws `I18nInvalidArgumentException` when `$languageCode` is empty, whitespace-only or longer than 16 characters; accepted values remain exact |
+| `domainCoverage(string $scopeCode, string $languageCode): list<DomainCoverageDTO>` | per-domain `totalKeys` / `translatedCount` of one scope for one exact code, most missing first then display order; domains of the scope that have keys only. Throws `I18nInvalidArgumentException` when `$languageCode` violates the [technical language-code rules](#4-language-code-contract); accepted values remain exact |
 
 Classification: I18n is **In Scope** for Operational Read / Reporting because it owns persisted governance, key and translation state; the surface above is its stable read contract. Intentionally unsupported: time-window or per-user dimensions, per-language names or ordering, and "languages with zero translations" (the Host language universe is unknown to I18n).
 
@@ -241,7 +241,7 @@ Self-validating `final readonly` intents. Invalid input throws `I18nInvalidArgum
 
 ### 5.8 Criteria (`Management\Criteria`)
 
-All carry a `PageRequest $page = new PageRequest()`. Empty required codes and non-positive supplied ID filters throw `I18nInvalidArgumentException`. Language-code criteria accept valid UTF-8 non-empty, non-whitespace code strings up to 16 characters. List filters require a PHP list of code strings and allow an empty list. They preserve case and every character of the supplied code.
+All carry a `PageRequest $page = new PageRequest()`. Empty required codes and non-positive supplied ID filters throw `I18nInvalidArgumentException`. Language-code criteria accept non-null codes under the [exact language-code contract](#4-language-code-contract) and reject invalid codes with `I18nInvalidArgumentException`. List filters require a PHP list of code strings and allow an empty list. They preserve case and every character of the supplied code.
 
 | Criteria | Inputs |
 |---|---|
@@ -298,7 +298,7 @@ Command-repository mutation return contracts follow this matrix:
 |---|---|---|
 | Scope/domain/key `create` | `int` | generated row ID |
 | Scope/domain `updateMetadata`, `setActive`; key `updateDescription` | `bool` | whether the SQL update changed a row; Services lock/read first, so an unchanged value remains a successful no-op |
-| Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a zero-row move on an existing target or a Persistence Ordering execution failure raises `I18nStorageException`; thrown PDO errors propagate unchanged |
+| Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a zero-row move on an existing target, a Persistence Ordering execution failure, or a Persistence transaction-control failure from the move raises `I18nStorageException`; thrown PDO errors propagate unchanged |
 | `DomainScopeRepositoryInterface::unassign` | `bool` | whether the exact mapping row was deleted |
 | `TranslationRepositoryInterface::deleteByLanguageAndKey` | `bool` | whether the exact translation row was deleted |
 
@@ -333,7 +333,7 @@ The Host authorizes these operations and controls which requests can use a previ
 
 ### 6.2 Exception catalog
 
-Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`), extends a `maatify/exceptions` base through an abstract I18n category class, and carries a stable `I18nErrorCodeEnum` code. Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution failures is defined in [§6.3](#63-storage-failure-contract).
+Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`), extends a `maatify/exceptions` base through an abstract I18n category class, and carries a stable `I18nErrorCodeEnum` code. Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution and move settlement failures is defined in [§6.3](#63-storage-failure-contract).
 
 | Exception | Category | Error code | Raised by |
 |---|---|---|---|
@@ -363,7 +363,7 @@ Duplicate races end in the Package exception, never a raw PDO error: the databas
 
 ### 6.3 Storage failure contract
 
-`PDO::ERRMODE_EXCEPTION` is the supported mode. A thrown `PDOException` propagates unchanged. A non-throwing failure state reported by the I18n PDO gateway becomes `I18nStorageException`. On scope and domain Ordering reads and moves, I18n wraps `OrderingExecutionException` as `I18nStorageException` and preserves the original cause. A move that reports zero changed rows also raises `I18nStorageException` when the target row still exists. A database integer outside the PHP integer range raises `I18nStorageException` before it can be used as a hydrated value or generated identifier. Storage failures propagate to the caller and retain their separate meaning from a miss, an empty list or a governance denial.
+`PDO::ERRMODE_EXCEPTION` is the supported mode. A thrown `PDOException` propagates unchanged. A non-throwing failure state reported by the I18n PDO gateway becomes `I18nStorageException`. On scope and domain Ordering reads and moves, I18n wraps `OrderingExecutionException` as `I18nStorageException` and preserves the original cause. I18n also wraps a `TransactionExecutionException` from the raw Persistence `moveWithinScope()` call as `I18nStorageException` with the original cause. It performs the current read that distinguishes zero-row movement from a missing target only when the move returns a settled `false`. A move that reports zero changed rows raises `I18nStorageException` when the target row still exists. The surrounding transaction runner keeps its own begin and commit failure contract. A database integer outside the PHP integer range raises `I18nStorageException` before it can be used as a hydrated value or generated identifier. Storage failures propagate to the caller and retain their separate meaning from a miss, an empty list or a governance denial.
 
 ## 7. Transactions and Concurrency
 
@@ -376,7 +376,7 @@ Duplicate races end in the Package exception, never a raw PDO error: the databas
 - **Derived layers** are written in the same transaction as the authoritative change.
 - **Translation mutations:** the built-in repository uses bounded InnoDB write locks for the affected exact language codes. It reserves slot 0 for summary coordination, 1 and 2 for governance ordering, and uses slots 3 through 255 for language writes. A re-key locks both codes in slot order, including the destination when it is empty. Locks last until the active transaction ends. A translation upsert checks the current exact row under the same lock and counts an insert only when it creates a row, independent of PDO affected-row mode. Writes that bypass the repository must preserve these invariants themselves.
 - **Locks:** a mutation that creates usage of a scope or domain (create key, move key, assign) takes SHARE locks on the governance rows in the fixed order scope, domain, mapping. A code change takes the UPDATE lock on its row and checks usage with locking reads before changing the code. "Unused, then usage created, then code changed" therefore cannot orphan a key. Repository locking reads require an active transaction.
-- **Ordering:** scope and domain creates and moves acquire their table’s reserved InnoDB lock before delegating ordering to Persistence. The reservation is independent of the presence of entity rows and serializes first creates under REPEATABLE READ and READ COMMITTED.
+- **Ordering:** scope and domain creates and moves acquire their table’s reserved InnoDB lock before delegating ordering to Persistence. The reservation is independent of the presence of entity rows and serializes first creates under REPEATABLE READ and READ COMMITTED. When move settlement is unconfirmed, I18n reports the error before another Ordering read. The Host resolves the state of its transaction and connection before deciding whether to reuse either.
 - **`moveToPosition()`** for scopes and domains uses `PdoTransactionRunner` inside `MysqlGovernanceTableSupport`. The runner wraps the reorder performed by `ScopedOrderingManager` and the follow-up locking read when the reorder reports failure.
 - **Reads** do not open transactions and take no locks.
 

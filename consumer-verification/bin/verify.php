@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 use Composer\Autoload\ClassLoader;
+use Composer\InstalledVersions;
 use Maatify\I18n\Consumer\Service\TranslationDomainReadService;
 use Maatify\I18n\Consumer\Service\TranslationReadService;
 use Maatify\I18n\Enum\I18nPolicyModeEnum;
@@ -157,6 +158,14 @@ function env(string $name): string
 // ---------------------------------------------------------------------------
 // 1. Hermetic dependency boundary: production autoload, no Host, no test code.
 // ---------------------------------------------------------------------------
+
+$persistenceVersion = InstalledVersions::getPrettyVersion('maatify/php-persistence');
+same(
+    'transitive Persistence resolves to Stable Major 1',
+    1,
+    preg_match('/^v?1\.[0-9]+\.[0-9]+\z/', $persistenceVersion ?? ''),
+);
+echo sprintf("Persistence dependency: %s\n", $persistenceVersion);
 
 same('PHP-DI is not installed (Core needs no container)', false, class_exists('DI\ContainerBuilder'));
 same('psr/container is not installed', false, interface_exists('Psr\Container\ContainerInterface'));

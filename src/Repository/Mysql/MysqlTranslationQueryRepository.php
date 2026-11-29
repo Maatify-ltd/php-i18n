@@ -13,6 +13,7 @@ use Maatify\I18n\Management\Criteria\LanguageTranslationValuesCriteria;
 use Maatify\I18n\Repository\TranslationQueryRepositoryInterface;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 use Maatify\PhpPersistence\Pagination\Config\PaginationConfig;
+use Maatify\PhpPersistence\Pagination\Config\StaticSortPlan;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 use Maatify\PhpPersistence\Pagination\Repository\PdoPaginator;
 use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
@@ -225,8 +226,6 @@ final readonly class MysqlTranslationQueryRepository implements TranslationQuery
             dataParams: $filterParams + $dataCodeParams,
         );
 
-        // Match the paginator's case-sensitive whitelist lookup after trimming the requested key.
-        $sortByLanguage = trim($criteria->page->sortBy ?? '') === 'language_code';
         $config = new PaginationConfig(
             sortWhitelist: new SortWhitelist([
                 'key_part' => 'k.key_part',
@@ -234,15 +233,19 @@ final readonly class MysqlTranslationQueryRepository implements TranslationQuery
             ]),
             defaultSortBy: 'key_part',
             defaultSortDirection: SortDirectionEnum::ASC,
-            tieBreakerSortBy: $sortByLanguage ? 'key_part' : 'language_code',
+            tieBreakerSortBy: 'language_code',
             tieBreakerDirection: SortDirectionEnum::ASC,
         );
+        $plan = new StaticSortPlan(config: $config, profiles: [
+            'key_part' => null,
+            'language_code' => [['identifier' => 'k.key_part', 'direction' => SortDirectionEnum::ASC]],
+        ]);
 
-        return $this->paginator->paginate(
+        return $this->paginator->paginateWithStaticSort(
             $this->gateway->pdo(),
             $descriptor,
             $criteria->page,
-            $config,
+            $plan,
             static fn(array $row): TranslationGridRowDTO => new TranslationGridRowDTO(
                 Row::nullableInt($row, 'translation_id'),
                 Row::int($row, 'key_id'),
