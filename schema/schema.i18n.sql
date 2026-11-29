@@ -293,7 +293,8 @@ CREATE TABLE maa_i18n_translations (
         CHECK (language_code IS NULL OR (
             CHAR_LENGTH(language_code) BETWEEN 1 AND 16
             AND language_code NOT REGEXP CONCAT(
-                '^[[:space:]', CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
+                '^[[:space:]', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
+                CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
                 CONVERT(0xC285 USING utf8mb4), CONVERT(CHAR(92) USING utf8mb4), 'p{Z}]*$'
             )
         )),
@@ -392,7 +393,8 @@ CREATE TABLE maa_i18n_domain_language_summary (
         CHECK (language_code IS NULL OR (
             CHAR_LENGTH(language_code) BETWEEN 1 AND 16
             AND language_code NOT REGEXP CONCAT(
-                '^[[:space:]', CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
+                '^[[:space:]', CONVERT(CHAR(92) USING utf8mb4), 'x{0000}',
+                CONVERT(CHAR(11) USING utf8mb4), CONVERT(CHAR(12) USING utf8mb4),
                 CONVERT(0xC285 USING utf8mb4), CONVERT(CHAR(92) USING utf8mb4), 'p{Z}]*$'
             )
         ))

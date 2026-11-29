@@ -140,6 +140,24 @@ final class ExactLanguageScopeTest extends MysqlIntegrationTestCase
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM maa_i18n_translations'));
     }
 
+    public function testFreshStorageRejectsNullByteOnlyLanguageCodes(): void
+    {
+        $keyId = $this->createKey('ct', 'home', 'title');
+        foreach ([
+            'INSERT INTO maa_i18n_translations (key_id, language_code, value)
+             VALUES (' . $keyId . ", CONVERT(CHAR(0) USING utf8mb4), 'value')",
+            "INSERT INTO maa_i18n_domain_language_summary (scope, domain, language_code)
+             VALUES ('ct', 'home', CONVERT(CHAR(0) USING utf8mb4))",
+        ] as $sql) {
+            try {
+                $this->pdo()->exec($sql);
+                self::fail('Expected the exact-language storage constraint to reject a NUL-only code.');
+            } catch (\PDOException $failure) {
+                self::assertSame(3819, $failure->errorInfo[1] ?? null);
+            }
+        }
+    }
+
     public function testWriteForAnUnknownKeyStillFailsHard(): void
     {
         $this->expectException(TranslationKeyNotFoundException::class);

@@ -31,7 +31,8 @@ for format in git composer; do
     done
     for excluded in .git vendor composer.lock consumer-verification/vendor consumer-verification/composer.lock \
         dcos docs/decisions schema/migrations/2026-10-02-translation-type.sql \
-        tests/Fixtures/Schema/schema.pre-s1.i18n.sql tests/Integration/TranslationTypeMigrationTest.php \
+        tests/Fixtures/Schema/schema.pre-s1.i18n.sql tests/Fixtures/Schema/schema.rc2.i18n.sql \
+        tests/Integration/TranslationTypeMigrationTest.php \
         tests/Integration/ExactLanguageWritesMigrationTest.php; do
         test ! -e "${artifact}/${excluded}" || { echo "${format}: unexpected ${excluded}" >&2; exit 1; }
     done

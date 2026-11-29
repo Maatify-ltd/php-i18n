@@ -36,6 +36,7 @@ final class LanguageCodeTest extends TestCase
         self::assertSame('ar-EG', LanguageCode::tryFromNullable('ar-EG')?->value());
         self::assertSame('AR', LanguageCode::tryFromNullable('AR')?->value());
         self::assertSame('custom.CODE', LanguageCode::tryFromNullable('custom.CODE')?->value());
+        self::assertSame("a\0r", LanguageCode::tryFromNullable("a\0r")?->value());
         self::assertInstanceOf(LanguageCode::class, LanguageCode::tryFromNullable(null));
         self::assertNull(LanguageCode::tryFromNullable(null)->value());
 
@@ -52,6 +53,7 @@ final class LanguageCodeTest extends TestCase
         return [
             'empty' => [''],
             'whitespace only' => ['   '],
+            'NUL only' => ["\0"],
             'too long' => [str_repeat('a', 17)],
         ];
     }
