@@ -1,74 +1,18 @@
 # Published Artifact Verification
 
-Run this procedure with a supported PHP runtime, Composer, Git, curl, tar, diff, and jq. Use a checkout containing the exact release tag and a trusted executable search path. The example targets the published `v1.0.0-rc.2`. To verify another version, update both `tag` and `reference` before running. For the release candidates that require `maatify/php-persistence`, the procedure reads the exact allowed Persistence RC from the tagged manifest and keeps minimum stability at `stable`.
+After an exact RC becomes externally available, run verification with PHP, Composer, Git, curl, tar, diff, and jq on a trusted executable search path. Obtain the qualified SHA from the retained Release Artifact Verification record independently of the local release tag.
+
+For the published RC.2 and its historical exact Persistence RC allowance:
 
 ```bash
-set -eu
-package=maatify/php-i18n
-tag=v1.0.0-rc.2
-reference=2b449274e4017ea3a1be98feaf00639daeadbc6b
-checkout=$(git rev-parse --show-toplevel)
-test "$(git rev-parse "$tag^{commit}")" = "$reference"
-
-work=$(mktemp -d)
-mkdir "$work/expected" "$work/consumer" "$work/home" "$work/composer-home" "$work/cache"
-git -C "$checkout" archive "$reference" > "$work/expected.tar"
-tar -xf "$work/expected.tar" -C "$work/expected"
-curl -qfsS "https://repo.packagist.org/p2/$package.json" > "$work/registry.json"
-jq -e --arg package "$package" --arg tag "$tag" --arg ref "$reference" '
-  .packages[$package][] | select(.version == $tag)
-  | select(.source.reference == $ref and .dist.reference == $ref)
-  | {name, version, source, dist}
-' "$work/registry.json" > "$work/resolved-release.json"
-
-isolated_composer() {
-  env -i "PATH=$PATH" "HOME=$work/home" "COMPOSER_HOME=$work/composer-home" \
-    "COMPOSER_CACHE_DIR=$work/cache" composer --no-plugins --no-scripts "$@"
-}
-
-cd "$work/consumer"
-printf '%s\n' '{"minimum-stability":"stable"}' > composer.json
-isolated_composer --version > "$work/composer-version.txt"
-isolated_composer config --list --source > "$work/composer-config.txt"
-printf '%s\n' 'Effective install override: --prefer-install=dist' >> "$work/composer-config.txt"
-requirements=("$package:${tag#v}@RC")
-persistence_constraint=$(jq -er '.require["maatify/php-persistence"] // ""' "$work/expected/composer.json")
-if [ -n "$persistence_constraint" ]; then
-  persistence_version=${persistence_constraint#>=}
-  persistence_version=${persistence_version%% *}
-  if [[ ! "$persistence_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]] ||
-     [[ "$persistence_constraint" != ">=$persistence_version <=$persistence_version" ]]; then
-    printf 'Expected an exact Persistence RC constraint, got %s\n' "$persistence_constraint" >&2
-    exit 1
-  fi
-  requirements+=("maatify/php-persistence:$persistence_version@RC")
-fi
-printf 'Exact requirements: %s\n' "${requirements[*]}" >> "$work/composer-config.txt"
-isolated_composer require "${requirements[@]}" --prefer-install=dist --no-interaction \
-  > "$work/composer-install.log" 2>&1 || { cat "$work/composer-install.log"; exit 1; }
-jq -e --arg package "$package" --arg tag "$tag" --slurpfile registry "$work/resolved-release.json" '
-  .packages[] | select(.name == $package and .version == $tag)
-  | select(."installation-source" == "dist" and ."install-path" == "../maatify/php-i18n")
-  | select(.source.reference == $registry[0].source.reference
-      and .dist.reference == $registry[0].dist.reference
-      and .dist.type == $registry[0].dist.type and .dist.url == $registry[0].dist.url)
-  | {name, version, "installation-source", "install-path", source, dist}
-' vendor/composer/installed.json > "$work/installed-release.json"
-
-installed=vendor/maatify/php-i18n
-diff -qr "$work/expected" "$installed"
-for file in composer.json README.md LICENSE CHANGELOG.md SECURITY.md \
-  I18N_PACKAGE_REFERENCE.md docs/guides/USAGE_GUIDE.md llms.txt \
-  schema/schema.i18n.sql examples/01-core-wiring-and-first-translation.php; do
-  test -f "$installed/$file"
-done
-test ! -e "$installed/composer.lock"
-test ! -e "$installed/vendor"
-php -r 'require "vendor/autoload.php"; exit(class_exists(Maatify\I18n\Consumer\Service\TranslationReadService::class) ? 0 : 1);'
-printf 'Installed package and verification evidence: %s\n' "$work"
+bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.2 2b449274e4017ea3a1be98feaf00639daeadbc6b
 ```
 
-Inspect the installed README, CHANGELOG, SECURITY policy, and consumer navigation for the exact release identity, installation instructions, and time scope of publication claims. Record the presentation result alongside the installation and content comparison. Both must pass for Published Artifact Verification to pass. The Consumer Verification Harness covers runtime behavior separately.
+For RC.3, run the same command with `v1.0.0-rc.3` and the independently recorded qualified SHA after publication. The clean consumer requests I18n with `@RC` and resolves Persistence within the Stable `^1.0` dependency range. The only special case is the earlier release that records an exact Persistence RC constraint.
+
+The verifier checks the tag and Packagist source/dist metadata, installs through a clean temporary Composer root with `minimum-stability: stable`, and verifies the actual installation mode, resolved dependency, required files, and complete bytes against the qualified Git archive. It also checks production autoload and reports cleanup. Retain the command output with the qualified SHA. The working directory and local Composer state are removed on exit.
+
+Review the extracted qualified archive for README and installation identity, CHANGELOG history, SECURITY lifecycle, and consumer navigation. Byte comparison establishes that this presentation is delivered. Record its semantic review alongside the verifier result. Independently retain consumer-harness evidence for runtime behavior and confirm current exact-version availability before updating live documentation.
 
 ## Recorded result for v1.0.0-rc.2
 

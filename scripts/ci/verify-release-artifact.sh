@@ -47,10 +47,11 @@ for format in git composer; do
     for document in README.md CHANGELOG.md SECURITY.md llms.txt I18N_PACKAGE_REFERENCE.md docs/guides/USAGE_GUIDE.md; do
         cmp "${work}/source/${document}" "${artifact}/${document}"
     done
+    php "${work}/source/scripts/ci/check-release-presentation.php" "${artifact}" qualified
     printf '[release-artifact] %s archive structure and tracked content passed\n' "${format}"
 done
 
-bash "${work}/source/scripts/ci/check-docs.sh"
+bash "${work}/source/scripts/ci/check-docs.sh" qualified
 
 # Confirm that Composer also discards files created during local development.
 for fixture in .env consumer-verification/.env.local auth.json consumer-verification/auth.json \

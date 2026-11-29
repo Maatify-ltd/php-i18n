@@ -55,17 +55,17 @@ Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At prepa
 | Verified PHP support | Stable PHP 8.4 and 8.5 within the Composer eligibility range |
 | Extensions | `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | `maatify/exceptions` | `^1.1` |
-| `maatify/php-persistence` | `1.0.0-rc.2` |
+| `maatify/php-persistence` | `^1.0` (minimum `1.0.0`) |
 | `maatify/shared-common` | `^1.0` |
 | Database | MySQL (InnoDB, `utf8mb4`); MySQL 8.4 is the version exercised by the package verification |
 | Optional | `php-di/php-di` and `psr/container` only for the optional PHP-DI adapter (`suggest`) |
 
 ## Installation
 
-The exact command below resolves once `1.0.0-rc.3` is published on Packagist. Explicit RC allowances keep `minimum-stability: stable`. For the version available at preparation, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+The exact command below resolves once `1.0.0-rc.3` is published on Packagist. Only I18n requires an explicit RC allowance. Composer resolves the Stable Persistence dependency within `^1.0` while keeping `minimum-stability: stable`. For the version available at preparation, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
 
 ```bash
-composer require maatify/php-i18n:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-i18n:1.0.0-rc.3@RC
 ```
 
 For a fresh installation, create the database objects once from [schema/schema.i18n.sql](schema/schema.i18n.sql). The file begins with `DROP TABLE IF EXISTS` for the eight tables, so never apply it over existing I18n data. For an existing RC.1 or RC.2 database, follow the [RC.3 upgrade procedure](docs/guides/USAGE_GUIDE.md#rc3-schema-upgrade).

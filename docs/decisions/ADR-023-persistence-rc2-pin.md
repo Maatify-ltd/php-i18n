@@ -1,12 +1,13 @@
 # ADR-023 — Pin the verified Persistence RC.2
 
 - **Decision ID:** ADR-023
-- **Status:** ACTIVE
+- **Status:** SUPERSEDED
 - **Date:** 2026-11-18
 - **Decision Authority:** Package Owner approved the exact Persistence RC.2 dependency and the I18n RC.3 target.
 - **Scope:** Ordering, Pagination, and Transactions in `maatify/php-i18n`.
 - **Canonical Contract / Current Owner:** [Package Reference](../../I18N_PACKAGE_REFERENCE.md).
 - **Supersedes:** [ADR-021](ADR-021-persistence-rc-trial.md).
+- **Superseded By:** [ADR-026](ADR-026-stable-persistence.md).
 
 ## Context
 

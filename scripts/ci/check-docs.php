@@ -172,60 +172,13 @@ if (preg_match('#^\[1\.0\.0-rc\.1\]: https://github\.com/Maatify-ltd/php-i18n/re
     $errors[] = 'CHANGELOG.md: published 1.0.0-rc.1 release link is missing';
 }
 
-$artifactTarget = '1.0.0-rc.3';
-$persistenceTarget = '1.0.0-rc.2';
-$publishedRc = '1.0.0-rc.2';
-$releaseDate = '2026-11-14';
-$badgeVersion = str_replace('-', '--', $artifactTarget);
-$packagistRelease = 'https://packagist.org/packages/maatify/php-i18n#v' . $publishedRc;
-$githubRelease = 'https://github.com/Maatify-ltd/php-i18n/releases/tag/v' . $publishedRc;
-$artifactState = 'Release Candidate artifact `' . $artifactTarget . '` was unpublished at preparation.';
-$stableState = 'No Published Stable release or Stable support line existed at preparation.';
-$publishedAtPreparation = 'At preparation, Release Candidate [`' . $publishedRc . '`](' . $packagistRelease
-    . ') was available on Packagist.';
-
-foreach (['README.md' => $readme, 'SECURITY.md' => $security, 'llms.txt' => $llms,
-    'I18N_PACKAGE_REFERENCE.md' => $reference, 'docs/guides/USAGE_GUIDE.md' => $guide] as $document => $text) {
-    if (!str_contains($text, $artifactState) || !str_contains($text, $stableState)) {
-        $errors[] = $document . ': exact artifact and time-scoped publication and support state are required';
-    }
-    if (preg_match('/\b(?:published|available)\s+Release Candidate\s+`'
-        . preg_quote($artifactTarget, '/') . '`/i', $text) === 1) {
-        $errors[] = $document . ': prepared RC must not be presented as published';
-    }
-}
-foreach (['README.md' => $readme, 'llms.txt' => $llms,
-    'I18N_PACKAGE_REFERENCE.md' => $reference, 'docs/guides/USAGE_GUIDE.md' => $guide] as $document => $text) {
-    if (!str_contains($text, $publishedAtPreparation)) {
-        $errors[] = $document . ': the previously published RC must be scoped to preparation time';
-    }
-}
+$badgeVersion = '1.0.0--rc.3';
 if (!str_contains($llms, '[CHANGELOG.md](CHANGELOG.md)')) {
     $errors[] = 'llms.txt: release navigation is missing';
 }
-
-$install = 'composer require maatify/php-i18n:' . $artifactTarget . '@RC maatify/php-persistence:'
-    . $persistenceTarget . '@RC';
-$resolutionCondition = 'resolves once `' . $artifactTarget . '` is published on Packagist.';
-foreach (['README.md' => $readme, 'docs/guides/USAGE_GUIDE.md' => $guide] as $document => $text) {
-    if (!str_contains($text, $install) || !str_contains($text, $resolutionCondition)) {
-        $errors[] = $document . ': exact conditional install command with the Persistence RC allowance is missing';
-    }
-}
-
-$publishedHeading = '## [' . $publishedRc . '] - ' . $releaseDate;
-$targetHeading = '## [' . $artifactTarget . ']';
-if (preg_match('/^## \[Unreleased\]\R\s*^' . preg_quote($targetHeading, '/') . '\R'
-    . '(.*?)^' . preg_quote($publishedHeading, '/') . '$/ms', $changelog, $targetChanges) !== 1
-    || !str_contains($targetChanges[1], 'maatify/php-persistence:' . $persistenceTarget)
-    || str_contains($changelog, '[' . $artifactTarget . ']:')
-    || !str_contains($changelog, '[' . $publishedRc . ']: ' . $githubRelease)
-    || !str_contains($changelog, $packagistRelease)) {
-    $errors[] = 'CHANGELOG.md: require an undated candidate and keep published RC date and links';
-}
 if (!str_contains($readme, '[![Version](https://img.shields.io/badge/Artifact-' . $badgeVersion
     . '-blue)](#installation)')) {
-    $errors[] = 'README.md: artifact version badge must link to its conditional installation instructions';
+    $errors[] = 'README.md: artifact version badge must link to its installation instructions';
 }
 
 $badgeRows = array_values(array_filter(

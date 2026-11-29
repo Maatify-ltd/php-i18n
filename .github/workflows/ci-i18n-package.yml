@@ -171,9 +171,13 @@ jobs:
       matrix:
         include:
           - mode: latest
+            php: "8.4"
+          - mode: latest
             php: "8.5"
           - mode: lowest
             php: "8.4"
+          - mode: lowest
+            php: "8.5"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -196,6 +200,9 @@ jobs:
       - name: Resolve lowest-supported dependencies
         if: matrix.mode == 'lowest'
         run: composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
+
+      - name: Show resolved Persistence revision
+        run: composer show maatify/php-persistence
 
       - name: Platform requirements
         run: composer check:platform

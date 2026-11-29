@@ -6,7 +6,6 @@ namespace Maatify\I18n\Repository\Mysql;
 
 use LogicException;
 use Maatify\I18n\Exception\I18nStorageException;
-use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 use Maatify\I18n\Enum\LockModeEnum;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException;
@@ -18,6 +17,8 @@ use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 use Maatify\PhpPersistence\Pagination\Repository\PdoPaginator;
 use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
 use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
+use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 
 /**
  * Persistence mechanics shared by the two governance tables (scopes, domains).
@@ -86,10 +87,14 @@ final readonly class MysqlGovernanceTableSupport
     }
 
     /**
+     * An unsuccessful settlement stops the move before the follow-up read.
+     * The transaction owner decides how to resolve the transaction and connection.
+     *
      * @return bool false only when the target is missing
-     * @throws I18nStorageException if Ordering reports an execution failure, the follow-up read fails without
-     *                              throwing, or the existing target did not move
-     * @throws \PDOException if PDO throws during the move or follow-up read
+     * @throws I18nStorageException if Ordering reports an execution or transaction-control failure, the follow-up
+     *                              read fails without throwing, or the existing target did not move
+     * @throws TransactionExecutionException if the outer runner cannot start or commit its own transaction
+     * @throws \PDOException if PDO throws
      */
     public function moveToPosition(int $id, int $position): bool
     {
@@ -100,7 +105,7 @@ final readonly class MysqlGovernanceTableSupport
 
             try {
                 $moved = $this->ordering->moveWithinScope($pdo, $this->orderingConfig, null, $id, $position);
-            } catch (OrderingExecutionException $failure) {
+            } catch (OrderingExecutionException|TransactionExecutionException $failure) {
                 throw new I18nStorageException($this->table . '.moveToPosition', $failure);
             }
 
