@@ -29,7 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Use current key uniqueness when an older Host snapshot still sees a released name.
 - Read exact key identities and translations together. Built-in MySQL domain reads also apply governance in the same statement.
 - Serialize initial scope and domain display order allocation.
-- Roll back failed preview activations and support injected preview storage.
+- Roll back failed preview activations and support injected preview storage. The built-in storage keeps the deadline instant in UTC, and an invalid stored target keeps the decoding or validation error as its cause.
 - Reject invalid stored activity flags and malformed language filter lists. Measure UTF-8 input lengths independently of Host encoding.
 - Correct the coverage rebuild procedure after authorized manual key deletion.
 

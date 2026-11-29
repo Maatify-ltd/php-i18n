@@ -21,7 +21,10 @@ use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
  * Domain governance mutations (create, metadata, active state, code change, ordering).
  *
  * Transaction owner: this service (persistence TransactionRunnerInterface; a
- * caller-owned outer transaction is joined, never committed / rolled back).
+ * caller-owned outer transaction is joined, never committed / rolled back),
+ * except moveToPosition(): the MySQL repository runs the move in its own
+ * PdoTransactionRunner on the same connection, which joins an active
+ * transaction in the same way.
  *
  * Code change: the target governance row is locked FOR UPDATE first, then
  * usage (domain mappings + keys) is checked with locking reads, and only then
@@ -45,7 +48,10 @@ final readonly class I18nDomainManagementService
      * @return int id of the new domain (appended to the display order)
      *
      * @throws DomainAlreadyExistsException
-     * @throws \PDOException when the MySQL write or transaction fails
+     * @throws \Maatify\I18n\Exception\I18nStorageException when Ordering or the PDO gateway reports a storage failure
+     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException when the supported
+     *         PdoTransactionRunner cannot begin or commit its owned transaction without a thrown PDO error
+     * @throws \PDOException when PDO throws; it propagates unchanged
      */
     public function create(CreateDomainCommand $command): int
     {
@@ -141,6 +147,11 @@ final readonly class I18nDomainManagementService
      * Move to a display position (clamped by maatify/php-persistence).
      *
      * @throws DomainNotFoundException
+     * @throws \Maatify\I18n\Exception\I18nStorageException when Ordering reports an execution or settlement failure,
+     *         or the existing target did not move
+     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException when the repository's
+     *         owned transaction cannot begin or commit without a thrown PDO error
+     * @throws \PDOException when PDO throws; it propagates unchanged
      */
     public function moveToPosition(int $id, int $position): void
     {
