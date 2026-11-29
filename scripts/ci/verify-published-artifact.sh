@@ -73,12 +73,15 @@ printf '[published-artifact] exact requirements: %s\n' "${requirements[*]}"
 isolated_composer require "${requirements[@]}" --prefer-install=dist --no-interaction \
     > "$work/composer-install.log" 2>&1 || { cat "$work/composer-install.log" >&2; exit 1; }
 
-jq -e --arg package "$package" --arg tag "$tag" --slurpfile registry "$work/resolved-release.json" '
+if ! jq -e --arg package "$package" --arg tag "$tag" --slurpfile registry "$work/resolved-release.json" '
   .packages[] | select(.name == $package and .version == $tag)
   | select(."installation-source" == "dist" and ."install-path" == "../maatify/php-i18n")
   | select(.source == $registry[0].source and .dist == $registry[0].dist)
   | {name, version, "installation-source", "install-path", source, dist}
-' vendor/composer/installed.json
+' vendor/composer/installed.json; then
+    printf '[published-artifact] Installed I18n does not match the exact Packagist dist and reference\n' >&2
+    exit 1
+fi
 
 if [[ -n "$constraint" ]]; then
     jq -e --arg expected "$persistence_version" '
