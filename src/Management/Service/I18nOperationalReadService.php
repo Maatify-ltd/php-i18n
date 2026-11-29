@@ -71,8 +71,7 @@ final readonly class I18nOperationalReadService
      * The code is passed unchanged; language semantics remain Host-owned.
      *
      * @return list<DomainCoverageDTO>
-     * @throws I18nInvalidArgumentException when languageCode is empty,
-     *     whitespace-only, or longer than LanguageCode::MAX_LENGTH
+     * @throws I18nInvalidArgumentException when languageCode violates the technical rules of LanguageCode
      */
     public function domainCoverage(string $scopeCode, string $languageCode): array
     {

@@ -83,7 +83,7 @@ The language is an exact, nullable, Host-owned `language_code`.
 - A non-null code is the **exact scope of that code**. Reading `'ar'` never returns an `'ar-EG'`, `'en'` or `null`-scope value; reading `null` never returns a language row.
 - **No fallback, default or wildcard** exists anywhere in the Package.
 - **No normalization:** codes are stored as given; MySQL compares codes using `utf8mb4_0900_bin` (NO PAD). `'ar'`, `'AR'`, and `'ar '` are distinct identities.
-- **Technical validity only:** a non-null code must not be empty, must not consist solely of Unicode whitespace and must be at most 16 UTF-8 characters (`LanguageCode::MAX_LENGTH`). The exact supplied code is preserved; I18n never trims, lowercases or otherwise normalizes it. Whether the code names a real, active or supported language is Host policy and is never checked.
+- **Technical validity only:** a non-null code must be valid UTF-8, contain at least one character other than Unicode whitespace or NUL, and be at most 16 characters (`LanguageCode::MAX_LENGTH`). The exact supplied code is preserved; I18n never trims, lowercases or otherwise normalizes it. Whether the code names a real, active or supported language is Host policy and is never checked.
 - **Invalid code:** writes and command construction throw `InvalidLanguageCodeException`; consumer reads (`TranslationReadService`, `TranslationDomainReadService`) are fail-soft and return `null` or an empty DTO. Repository storage failures propagate; they are never converted into misses ([section 6.3](#63-storage-failure-contract)).
 - **Empty value:** the empty string is a valid, authoritative translation value. It is not a missing translation.
 - **Identity:** `(key_id, language_code)` is unique and NULL-safe through the generated `language_code_identity` column.
@@ -213,7 +213,7 @@ Constructor: `(I18nOperationalStatsRepositoryInterface)`. Read-only; the Host co
 | `keyCountByScope(): list<I18nStatCountDTO>` | keys per scope, most keys first, for scopes that have keys (`label` is the scope `name`) |
 | `summaryRowCount(): int` | rows held by the derived language summary (rebuild reporting) |
 | `scopeKeyCoverage(string $scopeCode): ScopeKeyCoverageDTO` | `totalKeys` of the domains assigned to the scope and the translated count per exact non-null code (`translatedByLanguage`) |
-| `domainCoverage(string $scopeCode, string $languageCode): list<DomainCoverageDTO>` | per-domain `totalKeys` / `translatedCount` of one scope for one exact code, most missing first then display order; domains of the scope that have keys only. Throws `I18nInvalidArgumentException` when `$languageCode` is empty, whitespace-only or longer than 16 characters; accepted values remain exact |
+| `domainCoverage(string $scopeCode, string $languageCode): list<DomainCoverageDTO>` | per-domain `totalKeys` / `translatedCount` of one scope for one exact code, most missing first then display order; domains of the scope that have keys only. Throws `I18nInvalidArgumentException` when `$languageCode` violates the [technical language-code rules](#4-language-code-contract); accepted values remain exact |
 
 Classification: I18n is **In Scope** for Operational Read / Reporting because it owns persisted governance, key and translation state; the surface above is its stable read contract. Intentionally unsupported: time-window or per-user dimensions, per-language names or ordering, and "languages with zero translations" (the Host language universe is unknown to I18n).
 

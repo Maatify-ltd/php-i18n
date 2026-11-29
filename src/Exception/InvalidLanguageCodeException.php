@@ -8,11 +8,8 @@ use Maatify\Exceptions\Contracts\ErrorCodeInterface;
 use Maatify\I18n\Enum\I18nErrorCodeEnum;
 
 /**
- * The language code violates the technical storage contract (ADR-019):
- * non-NULL, not empty/whitespace-only, at most 16 characters.
- *
- * This is NOT a semantic check — I18n never decides whether a language
- * exists, is active or is supported.
+ * Reports a non-null code that violates the LanguageCode technical rules (ADR-019).
+ * The diagnostic length counts bytes. The Host owns language semantics.
  */
 final class InvalidLanguageCodeException extends I18nBusinessRuleException
 {
@@ -20,7 +17,8 @@ final class InvalidLanguageCodeException extends I18nBusinessRuleException
     {
         parent::__construct(
             sprintf(
-                'Invalid language code (length=%d): must be non-empty, not whitespace-only and at most 16 characters.',
+                'Invalid language code (length=%d): must be valid UTF-8 with at most 16 characters'
+                . ' and at least one character other than Unicode whitespace or NUL.',
                 strlen($languageCode),
             ),
         );

@@ -29,7 +29,7 @@ exact, nullable, Host-owned `language_code` (see the [Package Reference](I18N_PA
 ### `maa_i18n_translations`
 *   **Purpose:** Text values, one row per exact `(key_id, language_code)`.
 *   **Columns:** `id`, `key_id` (FK -> maa_i18n_keys), `language_code` (`VARCHAR(16) NULL`, binary collation), `language_code_identity` (generated `COALESCE(language_code, '')`), `value`, nullable exact `type` (`VARCHAR(32)`, binary collation), `created_at`, `updated_at`.
-*   **Constraint:** Unique `(key_id, language_code_identity)` (NULL-safe); CHECK: `language_code` is NULL or non-empty/non-whitespace and <= 16 chars; `type` is NULL or non-empty/non-whitespace and <= 32 chars. `type` has no index and is not part of identity.
+*   **Constraint:** Unique `(key_id, language_code_identity)` (NULL-safe); CHECK: `language_code` follows the [exact language-code contract](I18N_PACKAGE_REFERENCE.md#4-language-code-contract); `type` is NULL or non-empty/non-whitespace and <= 32 chars. `type` has no index and is not part of identity.
 *   **Semantics:** `NULL` language code = exact unlocalized scope; a code = exact scope of that code. `type` is optional opaque consumer-defined metadata; `value` remains authoritative and is not interpreted. No fallback, default or wildcard. No FK/JOIN to any Host language table.
 
 ### `maa_i18n_domain_language_summary`
@@ -83,7 +83,7 @@ The policy governs key creation, key renames and domain reads. In `STRICT`, both
     *   Creates/Renames Keys.
     *   Upserts / Deletes Translations of an exact `?string $languageCode`.
     *   `rekeyLanguageCode(old, new)`: explicit, transactional language-code identity migration (called by the Host when it renames a language code).
-*   **Behavior:** Fail-Hard (Throws Exceptions). Validates only the technical code contract (non-empty, <= 16), never the language semantically.
+*   **Behavior:** Fail-Hard (Throws Exceptions). Validates the [technical language-code rules](I18N_PACKAGE_REFERENCE.md#4-language-code-contract); the Host validates language semantics.
 
 ### `TranslationReadService`
 *   **Role:** The Reader (Single Value).
