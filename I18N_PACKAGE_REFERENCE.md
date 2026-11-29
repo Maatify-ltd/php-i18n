@@ -302,6 +302,8 @@ Command-repository mutation return contracts follow this matrix:
 | `DomainScopeRepositoryInterface::unassign` | `bool` | whether the exact mapping row was deleted |
 | `TranslationRepositoryInterface::deleteByLanguageAndKey` | `bool` | whether the exact translation row was deleted |
 
+The changed-row result reflects the stored value after MySQL applies the session's SQL mode. When text input may be converted or truncated, the repository compares the values under a row lock around its UPDATE. It joins any active Host transaction or owns a transaction for that operation. A strict-mode rejection propagates as the original `PDOException`. A failure reported by the transaction runner is retained as the cause of `I18nStorageException`.
+
 `GuardedLanguageRekeyRepositoryInterface` is the optional repository contract for an atomic destination check. Implement it only when `rekeyLanguageCode()` rejects an occupied destination while preventing concurrent writes from bypassing that check. The MySQL repository implements it. The write service keeps the destination preflight for existing implementations of `TranslationRepositoryInterface`.
 
 `SerializedDomainLanguageSummaryRepositoryInterface` is the optional coordination contract. The built-in MySQL implementation acquires the summary write lock before authoritative changes, including when a first translation creates the summary row. Existing custom repositories can keep their existing interface and own their concurrency strategy.

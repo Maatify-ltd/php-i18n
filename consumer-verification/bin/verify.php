@@ -98,9 +98,11 @@ function same(string $name, mixed $expected, mixed $actual): void
 }
 
 /**
- * @param class-string<Throwable> $class
+ * @template T of Throwable
+ * @param class-string<T> $class
+ * @return T
  */
-function throws(string $name, string $class, callable $action): void
+function throws(string $name, string $class, callable $action): Throwable
 {
     try {
         $action();
@@ -117,7 +119,7 @@ function throws(string $name, string $class, callable $action): void
 
         same($name, true, $e instanceof I18nExceptionInterface);
 
-        return;
+        return $e;
     }
 
     throw new RuntimeException(sprintf('Check failed: %s (nothing was thrown)', $name));
@@ -171,11 +173,12 @@ echo sprintf("Persistence dependency: %s\n", $persistenceVersion);
 
 same('PHP-DI is not installed (Core needs no container)', false, class_exists('DI\ContainerBuilder'));
 same('psr/container is not installed', false, interface_exists('Psr\Container\ContainerInterface'));
-throws(
+$missingPhpDi = throws(
     'Selecting PHP-DI without its dependencies reports the missing capability',
     PhpDiUnavailableException::class,
     static fn() => I18nBindings::createBuilder(),
 );
+same('Missing PHP-DI has the documented error code', 'PHP_DI_UNAVAILABLE', $missingPhpDi->getErrorCode()->getValue());
 same(
     'Package tests are not autoloadable',
     false,

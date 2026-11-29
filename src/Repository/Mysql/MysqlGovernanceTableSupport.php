@@ -30,6 +30,7 @@ use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 final readonly class MysqlGovernanceTableSupport
 {
     private const ORDERING_SLOTS = ['maa_i18n_scopes' => 1, 'maa_i18n_domains' => 2];
+    private const NAME_LIMITS = ['maa_i18n_scopes' => 64, 'maa_i18n_domains' => 128];
 
     private ScopedOrderingConfig $orderingConfig;
 
@@ -52,9 +53,9 @@ final readonly class MysqlGovernanceTableSupport
     }
 
     /**
-     * Update the supplied fields on the same connection in one statement.
-     * At least one field is supplied. Compare stored text exactly so a
-     * collation-equivalent change still counts under either PDO row-count mode.
+     * Update the supplied fields with one UPDATE on the same connection.
+     * At least one field is supplied. Check the stored values under a row lock
+     * when the input could be coerced by MySQL.
      *
      * @return bool whether a row changed
      */
@@ -63,20 +64,36 @@ final readonly class MysqlGovernanceTableSupport
         $assignments = [];
         $differences = [];
         $params = ['id' => $id];
+        $comparisonParams = [];
+        $mayCoerce = false;
+        // Each input byte can become up to four bytes in a utf8mb4 TEXT column.
+        $comparisonLimits = ['name' => self::NAME_LIMITS[$this->table] ?? 0, 'description' => intdiv(65_535, 4)];
 
         foreach (['name' => $name, 'description' => $description] as $column => $value) {
             if ($value !== null) {
                 $assignments[] = "$column = :$column";
                 $differences[] = "NOT (CAST($column AS BINARY) <=> CAST(CONVERT(:compare_$column USING utf8mb4) AS BINARY))";
                 $params[$column] = $value;
-                $params['compare_' . $column] = $value;
+                $comparisonParams['compare_' . $column] = $value;
+                $mayCoerce = $mayCoerce || strlen($value) > $comparisonLimits[$column] || !mb_check_encoding($value, 'UTF-8');
             }
         }
 
+        $sql = 'UPDATE ' . $this->table . ' SET ' . implode(', ', $assignments) . ' WHERE id = :id';
+        if ($mayCoerce) {
+            return $this->gateway->writeAndCheckStoredChange(
+                $sql,
+                $params,
+                'SELECT CAST(name AS BINARY) AS name, CAST(description AS BINARY) AS description FROM '
+                    . $this->table . ' WHERE id = :id FOR UPDATE',
+                $id,
+                $operation,
+            );
+        }
+
         return $this->gateway->write(
-            'UPDATE ' . $this->table . ' SET ' . implode(', ', $assignments)
-                . ' WHERE id = :id AND (' . implode(' OR ', $differences) . ')',
-            $params,
+            $sql . ' AND (' . implode(' OR ', $differences) . ')',
+            $params + $comparisonParams,
             $operation,
         ) > 0;
     }
