@@ -311,7 +311,7 @@ final class PerCs31SourceChecker
                 if ($depth === 0) {
                     $control = $token === '(' ? self::previousIndex($tokens, $index - 1) : null;
                     if ($control !== null && is_array($tokens[$control])
-                        && in_array($tokens[$control][0], [T_IF, T_ELSEIF, T_WHILE, T_SWITCH], true)) {
+                        && in_array($tokens[$control][0], [T_IF, T_ELSEIF, T_WHILE, T_SWITCH, T_CASE], true)) {
                         return $tokenLines[$control];
                     }
                     break;

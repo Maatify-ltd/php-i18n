@@ -1147,6 +1147,38 @@ switch ($source) {
 PHP,
             null,
         ],
+        'a pipe in a multiline case condition is indented from case' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+switch (true) {
+    case (
+        $source
+        |> boolval(...)
+    ):
+        break;
+}
+PHP,
+            null,
+        ],
+        'a pipe in a multiline case condition rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+switch (true) {
+    case (
+        $source
+            |> boolval(...)
+    ):
+        break;
+}
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
     ];
 }
 
