@@ -4,7 +4,7 @@
 - **Status:** ACTIVE
 - **Date:** 2026-11-29
 - **Decision Authority:** The Package Owner authorized adopting Stable Persistence 1.0.0 and implementing the agreed Phase 3 scope on the [release roadmap](https://github.com/Maatify-ltd/php-i18n/issues/28).
-- **Scope:** Shared PDO capabilities in `maatify/php-i18n`, with the existing public runtime and Host transaction contracts.
+- **Scope:** Shared PDO capabilities, the public runtime and Host transaction contracts, and the RC.2 cache migration in `maatify/php-i18n`.
 - **Canonical Contract / Current Owner:** [Package Reference](../../I18N_PACKAGE_REFERENCE.md).
 - **Supersedes:** [ADR-023](ADR-023-persistence-rc2-pin.md).
 
@@ -28,4 +28,4 @@ A fresh consumer can require the I18n RC with its own RC allowance while resolvi
 
 The [Package Owner's F4 approval](https://github.com/Maatify-ltd/php-i18n/issues/28#issuecomment-7255033297) covers the incompatibility of PHP-native serialized `PageResultDTO` and `SortDirectionEnum` cache entries when upgrading to Persistence Stable. It applies to entries written by the Persistence RC.1 dependency resolved by I18n RC.2 and to entries written by Hosts using Persistence RC.2 directly.
 
-Before upgrading, clear and rebuild the cache, or deserialize entries with the original installation and store pages as JSON and directions as the backing strings `ASC` and `DESC`. Page JSON and these backing strings retain their existing contract. Assess any direct reliance on enum case names, `cases()`, or reflection separately when found. See the [I18n upgrade procedure](../guides/USAGE_GUIDE.md#rc3-schema-upgrade) and [Persistence migration guide](https://github.com/Maatify-ltd/php-persistence/blob/c6aeab8863aa34a43387d0698c42e50841cfa263/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
+To discard the cache, clear the affected entries before upgrading and rebuild them with the upgraded installation. To retain cached values, deserialize entries with the original installation before upgrading and store pages as JSON and directions as the backing strings `ASC` and `DESC`. Page JSON and these backing strings retain their existing contract. Assess any direct reliance on enum case names, `cases()`, or reflection separately when found. See the cache migration instructions near the install command in the [I18n Usage Guide](../guides/USAGE_GUIDE.md) and the [Persistence migration guide](https://github.com/Maatify-ltd/php-persistence/blob/c6aeab8863aa34a43387d0698c42e50841cfa263/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
