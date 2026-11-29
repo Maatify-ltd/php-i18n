@@ -128,7 +128,11 @@ An overview only. The complete inventory (signatures, DTO fields, exceptions, so
 
 ## Exception and Error Propagation
 
-Every exception defined by the package implements `Maatify\I18n\Exception\I18nExceptionInterface`. Writes and identity lookups throw typed exceptions; runtime reads do not throw for data problems. `PDOException` and other external throwables propagate unchanged; a non-throwing PDO failure state becomes `I18nStorageException`. Catalog: [Reference 6.2](I18N_PACKAGE_REFERENCE.md#62-exception-catalog).
+Every exception defined by the package implements `Maatify\I18n\Exception\I18nExceptionInterface`. Writes and identity lookups throw typed exceptions. See the [exception catalog](I18N_PACKAGE_REFERENCE.md#62-exception-catalog).
+
+Single-key reads return `null` for a missing key, a missing exact translation, or an invalid language code. Domain reads return an empty result when there are no matching translations, the language code is invalid, or the governance policy denies the read.
+
+Storage failures propagate to the caller. During a runtime read, a thrown `PDOException` or other external throwable propagates unchanged. A PDO failure reported without an exception or a hydration failure, such as a stored ID outside PHP's integer range, raises `I18nStorageException`. See the [storage failure contract](I18N_PACKAGE_REFERENCE.md#63-storage-failure-contract).
 
 ## Security and Trust Boundaries
 
