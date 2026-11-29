@@ -6,33 +6,66 @@ namespace Maatify\I18n\Tests\Integration;
 
 use Maatify\I18n\Management\Command\UpdateDomainMetadataCommand;
 use Maatify\I18n\Management\Command\UpdateScopeMetadataCommand;
+use Maatify\I18n\Repository\Mysql\MysqlDomainRepository;
+use Maatify\I18n\Repository\Mysql\MysqlScopeRepository;
+use Maatify\I18n\Repository\Mysql\MysqlTranslationKeyRepository;
 use Maatify\I18n\Tests\Support\MysqlIntegrationTestCase;
+use Maatify\I18n\Tests\Support\MysqlTestEnvironment;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class RepositoryMutationReturnContractTest extends MysqlIntegrationTestCase
 {
-    public function testGenericCommandMutationsReportAffectedRows(): void
+    /** @return iterable<string, array{bool}> */
+    public static function foundRowsModes(): iterable
+    {
+        yield 'FOUND_ROWS off' => [false];
+        yield 'FOUND_ROWS on' => [true];
+    }
+
+    #[DataProvider('foundRowsModes')]
+    public function testGenericCommandUpdatesReportChangedRowsInEitherMode(bool $foundRows): void
     {
         $scopeId = $this->scalarInt("SELECT id FROM maa_i18n_scopes WHERE code = 'ct'");
         $domainId = $this->scalarInt("SELECT id FROM maa_i18n_domains WHERE code = 'home'");
         $keyId = $this->createKey('ct', 'home', 'description', 'original');
 
-        self::assertTrue($this->scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'Website renamed')));
-        self::assertFalse($this->scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'Website renamed')));
-        self::assertFalse($this->scopes->updateMetadata(new UpdateScopeMetadataCommand(999999, 'Missing')));
-        self::assertTrue($this->scopes->setActive($scopeId, false));
-        self::assertFalse($this->scopes->setActive($scopeId, false));
-        self::assertFalse($this->scopes->setActive(999999, false));
+        $credentials = MysqlTestEnvironment::credentials();
+        self::assertNotNull($credentials);
+        $pdo = MysqlTestEnvironment::connect($credentials, foundRows: $foundRows);
+        $pdo->exec('USE `' . self::schemaName() . '`');
+        $scopes = new MysqlScopeRepository($pdo);
+        $domains = new MysqlDomainRepository($pdo);
+        $keys = new MysqlTranslationKeyRepository($pdo);
 
-        self::assertTrue($this->domains->updateMetadata(new UpdateDomainMetadataCommand($domainId, 'Home renamed')));
-        self::assertFalse($this->domains->updateMetadata(new UpdateDomainMetadataCommand($domainId, 'Home renamed')));
-        self::assertFalse($this->domains->updateMetadata(new UpdateDomainMetadataCommand(999999, 'Missing')));
-        self::assertTrue($this->domains->setActive($domainId, false));
-        self::assertFalse($this->domains->setActive($domainId, false));
-        self::assertFalse($this->domains->setActive(999999, false));
+        self::assertTrue($scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'Website renamed')));
+        self::assertFalse($scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'Website renamed')));
+        self::assertFalse($scopes->updateMetadata(new UpdateScopeMetadataCommand(999999, 'Missing')));
+        self::assertTrue($scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'website renamed', 'About')));
+        self::assertFalse($scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'website renamed', 'About')));
+        self::assertTrue($scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'Website renamed')));
+        self::assertTrue($scopes->updateMetadata(new UpdateScopeMetadataCommand($scopeId, description: 'About ')));
+        self::assertTrue($scopes->setActive($scopeId, false));
+        self::assertFalse($scopes->setActive($scopeId, false));
+        self::assertFalse($scopes->setActive(999999, false));
 
-        self::assertTrue($this->keys->updateDescription($keyId, 'updated'));
-        self::assertFalse($this->keys->updateDescription($keyId, 'updated'));
-        self::assertFalse($this->keys->updateDescription(999999, 'missing'));
+        self::assertTrue($domains->updateMetadata(new UpdateDomainMetadataCommand($domainId, 'Home renamed')));
+        self::assertFalse($domains->updateMetadata(new UpdateDomainMetadataCommand($domainId, 'Home renamed')));
+        self::assertFalse($domains->updateMetadata(new UpdateDomainMetadataCommand(999999, 'Missing')));
+        self::assertTrue($domains->updateMetadata(new UpdateDomainMetadataCommand($domainId, description: 'Résumé')));
+        self::assertTrue($domains->updateMetadata(new UpdateDomainMetadataCommand($domainId, description: 'Resume')));
+        self::assertFalse($domains->updateMetadata(new UpdateDomainMetadataCommand($domainId, description: 'Resume')));
+        self::assertTrue($domains->setActive($domainId, false));
+        self::assertFalse($domains->setActive($domainId, false));
+        self::assertFalse($domains->setActive(999999, false));
+
+        self::assertTrue($keys->updateDescription($keyId, 'updated'));
+        self::assertFalse($keys->updateDescription($keyId, 'updated'));
+        self::assertFalse($keys->updateDescription(999999, 'missing'));
+        self::assertTrue($keys->updateDescription($keyId, 'Updated '));
+        self::assertTrue($keys->updateDescription($keyId, null));
+        self::assertFalse($keys->updateDescription($keyId, null));
+        self::assertFalse($keys->updateDescription(999999, null));
+        self::assertTrue($keys->updateDescription($keyId, 'updated'));
 
         // The public Services keep successful idempotent requests successful.
         $this->scopeManagement->updateMetadata(new UpdateScopeMetadataCommand($scopeId, 'Website renamed'));

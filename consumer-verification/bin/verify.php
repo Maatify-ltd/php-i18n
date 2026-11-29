@@ -18,12 +18,14 @@ declare(strict_types=1);
 
 use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
+use Maatify\I18n\Adapter\PhpDi\I18nBindings;
 use Maatify\I18n\Consumer\Service\TranslationDomainReadService;
 use Maatify\I18n\Consumer\Service\TranslationReadService;
 use Maatify\I18n\Enum\I18nPolicyModeEnum;
 use Maatify\I18n\Exception\I18nExceptionInterface;
 use Maatify\I18n\Exception\InvalidLanguageCodeException;
 use Maatify\I18n\Exception\LanguageCodeAlreadyInUseException;
+use Maatify\I18n\Exception\PhpDiUnavailableException;
 use Maatify\I18n\Exception\ScopeNotAllowedException;
 use Maatify\I18n\Exception\TranslationKeyAlreadyExistsException;
 use Maatify\I18n\Exception\TranslationKeyNotFoundException;
@@ -169,6 +171,11 @@ echo sprintf("Persistence dependency: %s\n", $persistenceVersion);
 
 same('PHP-DI is not installed (Core needs no container)', false, class_exists('DI\ContainerBuilder'));
 same('psr/container is not installed', false, interface_exists('Psr\Container\ContainerInterface'));
+throws(
+    'Selecting PHP-DI without its dependencies reports the missing capability',
+    PhpDiUnavailableException::class,
+    static fn() => I18nBindings::createBuilder(),
+);
 same(
     'Package tests are not autoloadable',
     false,

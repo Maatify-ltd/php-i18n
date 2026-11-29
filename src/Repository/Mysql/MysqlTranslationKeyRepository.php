@@ -114,8 +114,9 @@ final readonly class MysqlTranslationKeyRepository implements TranslationKeyRepo
     public function updateDescription(int $id, ?string $description): bool
     {
         return $this->gateway->write(
-            'UPDATE maa_i18n_keys SET description = :description WHERE id = :id',
-            ['id' => $id, 'description' => $description],
+            'UPDATE maa_i18n_keys SET description = :description WHERE id = :id
+             AND NOT (CAST(description AS BINARY) <=> CAST(CONVERT(:compare_description USING utf8mb4) AS BINARY))',
+            ['id' => $id, 'description' => $description, 'compare_description' => $description],
             'key.updateDescription',
         ) > 0;
     }

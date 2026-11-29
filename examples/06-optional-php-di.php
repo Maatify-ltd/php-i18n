@@ -20,7 +20,6 @@ declare(strict_types=1);
 
 require __DIR__ . '/_support/bootstrap.php';
 
-use DI\ContainerBuilder;
 use Maatify\I18n\Adapter\PhpDi\I18nBindings;
 use Maatify\I18n\Consumer\Service\TranslationReadService;
 use Maatify\I18n\Management\Command\CreateDomainCommand;
@@ -55,12 +54,7 @@ function resolve(ContainerInterface $container, string $class): object
     return $service;
 }
 
-if (!class_exists(ContainerBuilder::class)) {
-    throw new RuntimeException('This example requires php-di/php-di. Install it, or follow Example 01.');
-}
-
-$builder = new ContainerBuilder();
-I18nBindings::register($builder);          // repositories + the shared transaction runner
+$builder = I18nBindings::createBuilder();  // repositories + the shared transaction runner
 $builder->addDefinitions([
     PDO::class => example_pdo(),           // YOUR connection
     ClockInterface::class => new SystemClock(new DateTimeZone('UTC')),

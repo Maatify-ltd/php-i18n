@@ -90,6 +90,7 @@ final class I18nErrorPolicy implements ErrorPolicyInterface
                 I18nErrorCodeEnum::TRANSLATION_UPSERT_FAILED->getValue(),
                 I18nErrorCodeEnum::TRANSLATION_WRITE_FAILED->getValue(),
                 I18nErrorCodeEnum::STORAGE_FAILURE->getValue(),
+                I18nErrorCodeEnum::PHP_DI_UNAVAILABLE->getValue(),
             ],
         ];
     }

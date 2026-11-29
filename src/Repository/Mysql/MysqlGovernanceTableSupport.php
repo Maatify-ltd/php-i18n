@@ -23,10 +23,9 @@ use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 /**
  * Persistence mechanics shared by the two governance tables (scopes, domains).
  *
- * Ordering and pagination are delegated to maatify/php-persistence; this class only
- * supplies the trusted table identifiers and the domain query (filters, search,
- * selected columns, row mapping). The table name is a constant of the calling
- * repository, never user input.
+ * Ordering and pagination are delegated to maatify/php-persistence. This class
+ * supplies the domain queries and uses only trusted table identifiers from the
+ * calling repository.
  */
 final readonly class MysqlGovernanceTableSupport
 {
@@ -50,6 +49,48 @@ final readonly class MysqlGovernanceTableSupport
             orderColumn: 'sort_order',
             deletedAtColumn: null,
         );
+    }
+
+    /**
+     * Update the supplied fields on the same connection in one statement.
+     * At least one field is supplied. Compare stored text exactly so a
+     * collation-equivalent change still counts under either PDO row-count mode.
+     *
+     * @return bool whether a row changed
+     */
+    public function updateMetadata(int $id, ?string $name, ?string $description, string $operation): bool
+    {
+        $assignments = [];
+        $differences = [];
+        $params = ['id' => $id];
+
+        foreach (['name' => $name, 'description' => $description] as $column => $value) {
+            if ($value !== null) {
+                $assignments[] = "$column = :$column";
+                $differences[] = "NOT (CAST($column AS BINARY) <=> CAST(CONVERT(:compare_$column USING utf8mb4) AS BINARY))";
+                $params[$column] = $value;
+                $params['compare_' . $column] = $value;
+            }
+        }
+
+        return $this->gateway->write(
+            'UPDATE ' . $this->table . ' SET ' . implode(', ', $assignments)
+                . ' WHERE id = :id AND (' . implode(' OR ', $differences) . ')',
+            $params,
+            $operation,
+        ) > 0;
+    }
+
+    /** Update the active flag only if the stored value differs. */
+    public function setActive(int $id, bool $isActive, string $operation): bool
+    {
+        $flag = $isActive ? 1 : 0;
+
+        return $this->gateway->write(
+            'UPDATE ' . $this->table . ' SET is_active = :is_active WHERE id = :id AND is_active <> :compare_active',
+            ['id' => $id, 'is_active' => $flag, 'compare_active' => $flag],
+            $operation,
+        ) > 0;
     }
 
     /**

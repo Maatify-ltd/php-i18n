@@ -38,6 +38,7 @@ enum I18nErrorCodeEnum: string implements ErrorCodeInterface
     case TRANSLATION_UPSERT_FAILED = 'TRANSLATION_UPSERT_FAILED';
     case TRANSLATION_WRITE_FAILED = 'TRANSLATION_WRITE_FAILED';
     case STORAGE_FAILURE = 'STORAGE_FAILURE';
+    case PHP_DI_UNAVAILABLE = 'PHP_DI_UNAVAILABLE';
 
     public function getValue(): string
     {

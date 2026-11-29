@@ -167,34 +167,18 @@ final readonly class MysqlScopeRepository implements ScopeRepositoryInterface
     /** Apply the command's supplied metadata; true means the SQL update changed a row. */
     public function updateMetadata(UpdateScopeMetadataCommand $command): bool
     {
-        $fields = [];
-        $params = ['id' => $command->id];
-
-        if ($command->name !== null) {
-            $fields[] = 'name = :name';
-            $params['name'] = $command->name;
-        }
-
-        if ($command->description !== null) {
-            $fields[] = 'description = :description';
-            $params['description'] = $command->description;
-        }
-
-        return $this->gateway->write(
-            'UPDATE maa_i18n_scopes SET ' . implode(', ', $fields) . ' WHERE id = :id',
-            $params,
+        return $this->support->updateMetadata(
+            $command->id,
+            $command->name,
+            $command->description,
             'scope.updateMetadata',
-        ) > 0;
+        );
     }
 
     /** Persist the active state; true means the SQL update changed a row. */
     public function setActive(int $id, bool $isActive): bool
     {
-        return $this->gateway->write(
-            'UPDATE maa_i18n_scopes SET is_active = :is_active WHERE id = :id',
-            ['id' => $id, 'is_active' => $isActive ? 1 : 0],
-            'scope.setActive',
-        ) > 0;
+        return $this->support->setActive($id, $isActive, 'scope.setActive');
     }
 
     /** Change the stored code; a duplicate code is classified as ScopeAlreadyExistsException. */

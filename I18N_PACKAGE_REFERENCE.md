@@ -297,7 +297,7 @@ Command-repository mutation return contracts follow this matrix:
 | Operation | Repository result | Contract |
 |---|---|---|
 | Scope/domain/key `create` | `int` | generated row ID |
-| Scope/domain `updateMetadata`, `setActive`; key `updateDescription` | `bool` | whether the SQL update changed a row; Services lock/read first, so an unchanged value remains a successful no-op |
+| Scope/domain `updateMetadata`, `setActive`; key `updateDescription` | `bool` | true when a stored value changes, false when the row is unchanged or missing, with either PDO found-rows mode. Services lock/read first, so an unchanged value remains a successful no-op |
 | Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a zero-row move on an existing target, a Persistence Ordering execution failure, or a Persistence transaction-control failure from the move raises `I18nStorageException`; thrown PDO errors propagate unchanged |
 | `DomainScopeRepositoryInterface::unassign` | `bool` | whether the exact mapping row was deleted |
 | `TranslationRepositoryInterface::deleteByLanguageAndKey` | `bool` | whether the exact translation row was deleted |
@@ -308,7 +308,7 @@ Command-repository mutation return contracts follow this matrix:
 
 Domain-specific operations retain their distinct contracts: `changeCode` and key `rename` perform guarded identity changes; translation `upsert` returns its upsert-result DTO; `rekeyLanguageCode` returns the number of migrated translations; `DomainScopeRepositoryInterface::assign` reports duplicate identity by exception and exposes no generated mapping ID; derived summary and key-stat mutations maintain package-owned derived state and expose no row IDs. These operations do not become generic create/update/delete commands.
 
-**Optional PHP-DI adapter (`Adapter\PhpDi\I18nBindings`)**: `I18nBindings::register(DI\ContainerBuilder $builder): void` registers `TransactionRunnerInterface`, the core repository contracts, and the optional preview service with its storage binding. The container must provide `PDO` and `ClockInterface`; services are autowired. The adapter requires `php-di/php-di` and `psr/container` in the Host; the Core never loads either (proved by the Consumer Verification Harness, which runs without them).
+**Optional PHP-DI adapter (`Adapter\PhpDi\I18nBindings`)**: `I18nBindings::createBuilder(): DI\ContainerBuilder` returns a builder with I18n bindings. It throws `PhpDiUnavailableException` before construction if the Host has not installed `php-di/php-di` or `psr/container`. `I18nBindings::register(DI\ContainerBuilder $builder): void` adds the same bindings to an existing Host builder. Both wire `TransactionRunnerInterface`, the core repository contracts, and the optional preview service with its storage binding. Supply `PDO` and `ClockInterface` before building the container. Services are autowired. Hosts can replace repository bindings or wire the Core directly without either optional dependency.
 
 ### 5.12 Not public API
 
@@ -353,6 +353,7 @@ Every exception defined by the Package implements `Maatify\I18n\Exception\I18nEx
 | `TranslationKeyCreateFailedException` | system | `TRANSLATION_KEY_CREATE_FAILED` | `createKey` (repository returned no identity) |
 | `TranslationUpsertFailedException` | system | `TRANSLATION_UPSERT_FAILED` | `upsertTranslation` (repository returned no identity) |
 | `I18nStorageException` | system | `STORAGE_FAILURE` | repositories, see [6.3](#63-storage-failure-contract) |
+| `PhpDiUnavailableException` | system | `PHP_DI_UNAVAILABLE` | selecting the optional PHP-DI adapter when a prerequisite is unavailable |
 | `TranslationUpdateFailedException`, `TranslationWriteFailedException` | system | `TRANSLATION_UPDATE_FAILED`, `TRANSLATION_WRITE_FAILED` | declared; the current services do not raise them |
 
 Category base classes, catchable to handle a whole category: `I18nBusinessRuleException`, `I18nConflictException`, `I18nNotFoundException`, `I18nSystemException` (all abstract and implementing the marker).
