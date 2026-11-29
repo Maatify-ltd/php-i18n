@@ -5,7 +5,7 @@
 > `maa_i18n_keys`, `maa_i18n_translations`, `maa_i18n_domain_language_summary`, `maa_i18n_key_stats`.
 > The decision below is unchanged.
 
-**Status:** ACCEPTED
+**Status:** ACTIVE
 **Date:** 2026-02-12
 **Decision ID:** ADR-018
 

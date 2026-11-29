@@ -22,4 +22,10 @@ Use Persistence's static sort profiles for the Grid's two sort keys. [ADR-025](A
 
 ## Consequences
 
-A fresh consumer can require the I18n RC with its own RC allowance while resolving Persistence transitively as Stable. Verify the actual lowest and latest eligible dependency resolutions and exercise the public contracts in a separate Composer root. Previously published I18n artifacts retain their original dependency constraints. Consumers that store Persistence enum cases as native PHP serialized data should follow the [Persistence RC.2 migration guide](https://github.com/Maatify-ltd/php-persistence/blob/c6aeab8863aa34a43387d0698c42e50841cfa263/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
+A fresh consumer can require the I18n RC with its own RC allowance while resolving Persistence transitively as Stable. Verify the actual lowest and latest eligible dependency resolutions and exercise the public contracts in a separate Composer root. Previously published I18n artifacts retain their original dependency constraints.
+
+### Approved RC.2 cache migration
+
+The [Package Owner's F4 approval](https://github.com/Maatify-ltd/php-i18n/issues/28#issuecomment-7255033297) covers the incompatibility of PHP-native serialized `PageResultDTO` and `SortDirectionEnum` cache entries when upgrading to Persistence Stable. It applies to entries written by the Persistence RC.1 dependency resolved by I18n RC.2 and to entries written by Hosts using Persistence RC.2 directly.
+
+Before upgrading, clear and rebuild the cache, or deserialize entries with the original installation and store pages as JSON and directions as the backing strings `ASC` and `DESC`. Page JSON and these backing strings retain their existing contract. Assess any direct reliance on enum case names, `cases()`, or reflection separately when found. See the [I18n upgrade procedure](../guides/USAGE_GUIDE.md#rc3-schema-upgrade) and [Persistence migration guide](https://github.com/Maatify-ltd/php-persistence/blob/c6aeab8863aa34a43387d0698c42e50841cfa263/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).

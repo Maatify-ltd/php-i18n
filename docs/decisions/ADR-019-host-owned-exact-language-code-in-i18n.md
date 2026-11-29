@@ -5,7 +5,7 @@
 > `maa_i18n_keys`, `maa_i18n_translations`, `maa_i18n_domain_language_summary`, `maa_i18n_key_stats`.
 > The logical identity decision below is unchanged. [ADR-024](ADR-024-exact-language-write-integrity.md) records the current collation and transaction-level write protection.
 
-**Status:** ACCEPTED
+**Status:** ACTIVE
 **Date:** 2026-09-30
 **Decision ID:** ADR-019
 **Relates to:** ADR-018 (Scope/Domain string codes). ADR-018 is unchanged; it does not decide language identity.
