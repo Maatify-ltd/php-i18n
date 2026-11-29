@@ -979,6 +979,271 @@ PHP,
     ],
 ];
 
+// PHP 8.4 can read the fixture source but cannot parse the pipe syntax.
+if (defined('T_PIPE')) {
+    $cases += [
+        'pipe after the end of a multiline comment is rejected' => [
+            <<<'PHP'
+<?php
+$result = $source /* Normalize the value.
+    End of note. */ |> trim(...);
+PHP,
+            'a split pipe operator must start its continuation line',
+        ],
+        'pipe starts on its own continuation after a multiline comment' => [
+            <<<'PHP'
+<?php
+$result = $source /* Normalize the value.
+    End of note. */
+    |> trim(...);
+PHP,
+            null,
+        ],
+        'pipe after a multiline operand rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+$result = $provider
+    ->value()
+        |> trim(...);
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+        'pipe after a multiline operand uses statement indentation' => [
+            <<<'PHP'
+<?php
+$result = $provider
+    ->value()
+    |> trim(...);
+PHP,
+            null,
+        ],
+        'a pipe cannot end the preceding line' => [
+            <<<'PHP'
+<?php
+$result = $source |>
+    trim(...);
+PHP,
+            'a split pipe operator must share the continuation line with its right operand',
+        ],
+        'a pipe needs whitespace on both sides' => [
+            <<<'PHP'
+<?php
+$result = $source|>trim(...);
+PHP,
+            'the pipe operator must have a space before and after it',
+        ],
+        'a tab before a pipe does not replace the required space' => [
+            "<?php\n" . '$result = $source' . "\t|> trim(...);",
+            'the pipe operator must have a space before and after it',
+        ],
+        'a tab after a pipe does not replace the required space' => [
+            "<?php\n" . '$result = $source |>' . "\ttrim(...);",
+            'the pipe operator must have a space before and after it',
+        ],
+        'an inline pipe remains valid' => [
+            <<<'PHP'
+<?php
+$result = $source |> trim(...);
+PHP,
+            null,
+        ],
+        'a pipe chain inside a block starts after the preceding statement' => [
+            <<<'PHP'
+<?php
+function evaluate($source)
+{
+    if ($source === null) {
+        return null;
+    }
+
+    return $source
+        |> trim(...)
+        |> strlen(...);
+}
+PHP,
+            null,
+        ],
+        'a pipe in a multiline argument is indented from the argument' => [
+            <<<'PHP'
+<?php
+$result = consume(
+    $source
+        |> trim(...),
+    $fallback,
+);
+PHP,
+            null,
+        ],
+        'a pipe in a multiline condition is indented from its control statement' => [
+            <<<'PHP'
+<?php
+if (
+    $value
+    |> trim(...)
+) {
+    echo $value;
+}
+PHP,
+            null,
+        ],
+        'all for clauses indent top-level pipes once from the for statement' => [
+            <<<'PHP'
+<?php
+for (
+    $value = $input
+    |> trim(...);
+    $value
+    |> strlen(...);
+    $value = $value
+    |> trim(...)
+) {
+    echo $value;
+}
+PHP,
+            null,
+        ],
+        'a top-level pipe in the for condition rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+for (
+    $value = $input;
+    $value
+        |> strlen(...);
+    $value = $input
+) {
+    echo $value;
+}
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+        'a pipe in a wrapped arrow body shares the continuation indentation' => [
+            <<<'PHP'
+<?php
+$normalize = fn(string $value): string
+    => $value
+    |> trim(...);
+PHP,
+            null,
+        ],
+        'a pipe in a match arm is indented from its value' => [
+            <<<'PHP'
+<?php
+$result = match ($key) {
+    'key' => $value
+        |> trim(...),
+    default => $value,
+};
+PHP,
+            null,
+        ],
+        'a pipe in a switch case is indented from its statement' => [
+            <<<'PHP'
+<?php
+switch ($source) {
+    case 'name':
+        return $source
+            |> trim(...);
+}
+PHP,
+            null,
+        ],
+        'a pipe in a multiline case condition is indented from case' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+switch (true) {
+    case (
+        $source
+        |> boolval(...)
+    ):
+        break;
+}
+PHP,
+            null,
+        ],
+        'a pipe in a multiline case condition rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+switch (true) {
+    case (
+        $source
+            |> boolval(...)
+    ):
+        break;
+}
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+        'a pipe in a multiline foreach iterable expression shares the continuation indentation' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+foreach (
+    $rows
+    |> array_values(...) as $row
+) {
+    echo $row;
+}
+PHP,
+            null,
+        ],
+        'a pipe in a multiline foreach iterable expression rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+foreach (
+    $rows
+        |> array_values(...) as $row
+) {
+    echo $row;
+}
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+        'a pipe in a multiline match subject expression shares the continuation indentation' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+$result = match (
+    $source
+    |> trim(...)
+) {
+    '' => null,
+    default => $source,
+};
+PHP,
+            null,
+        ],
+        'a pipe in a multiline match subject expression rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+$result = match (
+    $source
+        |> trim(...)
+) {
+    '' => null,
+    default => $source,
+};
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+    ];
+}
+
 $failures = [];
 foreach ($cases as $name => [$source, $expected]) {
     try {

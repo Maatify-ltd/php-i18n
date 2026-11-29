@@ -12,18 +12,60 @@ final class PerCs31SourceChecker
         $tokens = token_get_all($source);
         $tokenLines = [];
         $tokenEndLines = [];
+        $pipeColumns = [];
+        $pipeToken = defined('T_PIPE') ? (int) constant('T_PIPE') : null;
         $currentLine = 1;
-        foreach ($tokens as $token) {
+        $currentColumn = 0;
+        foreach ($tokens as $index => $token) {
+            $text = is_array($token) ? $token[1] : $token;
+            if ($pipeToken !== null && self::isToken($token, $pipeToken)) {
+                $pipeColumns[$index] = $currentColumn;
+            }
+            $lastNewline = strrpos($text, "\n");
             $tokenLines[] = $currentLine;
-            $tokenEndLines[] = $currentLine + substr_count(is_array($token) ? $token[1] : $token, "\n");
-            $currentLine = $tokenEndLines[array_key_last($tokenEndLines)];
+            $currentLine += substr_count($text, "\n");
+            $tokenEndLines[] = $currentLine;
+            $currentColumn = $lastNewline === false
+                ? $currentColumn + strlen($text)
+                : strlen($text) - $lastNewline - 1;
         }
         $errors = [];
         $lines = explode("\n", $source);
+        $caseColons = [];
+        $wrappedArrows = [];
+        $forPipeBaseLines = [];
 
         foreach ($tokens as $index => $token) {
             $id = is_array($token) ? $token[0] : null;
             $line = $tokenLines[$index];
+
+            if ($pipeColumns !== [] && $id === T_FN) {
+                $arrow = self::wrappedArrowOperator($tokens, $tokenLines, $index);
+                if ($arrow !== null) {
+                    $wrappedArrows[$arrow] = true;
+                }
+            }
+
+            if ($pipeToken !== null && $pipeColumns !== [] && $id === T_FOR) {
+                foreach (self::topLevelForPipes($tokens, $index, $pipeToken) as $pipe) {
+                    $forPipeBaseLines[$pipe] = $line;
+                }
+            }
+
+            if (isset($pipeColumns[$index])) {
+                array_push($errors, ...self::checkPipe(
+                    $tokens,
+                    $tokenLines,
+                    $tokenEndLines,
+                    $lines,
+                    $caseColons,
+                    $wrappedArrows,
+                    $index,
+                    $pipeColumns[$index],
+                    $forPipeBaseLines[$index] ?? null,
+                    $file,
+                ));
+            }
 
             if ($token === '[' && trim($lines[$line - 1] ?? '') === '['
                 && self::startsArrayDeclaration($tokens, $index)) {
@@ -46,6 +88,7 @@ final class PerCs31SourceChecker
             if ($id === T_CASE || $id === T_DEFAULT) {
                 $colon = self::findCaseColon($tokens, $index + 1);
                 if ($colon !== null) {
+                    $caseColons[$colon] = true;
                     $next = self::nextIndex($tokens, $colon + 1);
                     if ($next !== null && $tokens[$next] === '{') {
                         $errors[] = self::location($file, $line) . ' case bodies must not be wrapped in braces';
@@ -89,6 +132,217 @@ final class PerCs31SourceChecker
         array_push($errors, ...self::checkMultilineLists($source, $tokens, $tokenLines, $tokenEndLines, $file));
 
         return $errors;
+    }
+
+    /**
+     * Check spacing and require the right operand on the operator's line.
+     * A pipe whose left operand ends on an earlier line must be the first
+     * non-whitespace token on its line, indented four spaces beyond the
+     * reference line's leading spaces.
+     *
+     * @param list<array{int, string, int}|string> $tokens
+     * @param list<int> $tokenLines One-based start line by token index.
+     * @param list<int> $tokenEndLines One-based end line by token index, including newlines within the token.
+     * @param list<string> $lines Source text indexed by line number minus one.
+     * @param array<int, true> $caseColons
+     * @param array<int, true> $wrappedArrows
+     * @param int $operator Zero-based index of the pipe token.
+     * @param int $column Zero-based byte offset of the pipe within its line.
+     * @param int|null $forBaseLine One-based for-header line for a top-level pipe, overriding the inferred reference.
+     * @return list<string> Diagnostics for this operator, empty when it complies.
+     */
+    private static function checkPipe(
+        array $tokens,
+        array $tokenLines,
+        array $tokenEndLines,
+        array $lines,
+        array $caseColons,
+        array $wrappedArrows,
+        int $operator,
+        int $column,
+        ?int $forBaseLine,
+        string $file,
+    ): array {
+        $line = $tokenLines[$operator];
+        $location = self::location($file, $line);
+        $errors = [];
+
+        $before = $tokens[$operator - 1] ?? null;
+        $after = $tokens[$operator + 1] ?? null;
+        if (!self::isToken($before, T_WHITESPACE) || !str_ends_with($before[1], ' ')
+            || !self::isToken($after, T_WHITESPACE) || !str_starts_with($after[1], ' ')) {
+            $errors[] = $location . ' the pipe operator must have a space before and after it';
+        }
+
+        $left = self::previousIndex($tokens, $operator - 1);
+        $right = self::nextIndex($tokens, $operator + 1);
+        if ($right !== null && $tokenLines[$right] > $line) {
+            $errors[] = $location . ' a split pipe operator must share the continuation line with its right operand';
+        }
+
+        if ($left === null || $tokenEndLines[$left] === $line) {
+            return $errors;
+        }
+
+        $indentation = strspn($lines[$line - 1], " \t");
+        if ($column !== $indentation) {
+            $errors[] = $location . ' a split pipe operator must start its continuation line';
+            return $errors;
+        }
+
+        $baseLine = $forBaseLine ?? self::pipeBaseLine($tokens, $tokenLines, $lines, $caseColons, $wrappedArrows, $operator);
+        $baseIndentation = strspn($lines[$baseLine - 1], ' ');
+        if (substr($lines[$line - 1], 0, $column) !== str_repeat(' ', $baseIndentation + 4)) {
+            $errors[] = $location . ' a split pipe operator must be indented once from its statement';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The three for expressions share the for statement's indentation, even
+     * after a semicolon or comma. Nested expressions keep their own context.
+     *
+     * @param list<array{int, string, int}|string> $tokens
+     * @return list<int>
+     */
+    private static function topLevelForPipes(array $tokens, int $for, int $pipeToken): array
+    {
+        $open = self::nextIndex($tokens, $for + 1);
+        if ($open === null || $tokens[$open] !== '(') {
+            return [];
+        }
+
+        $pipes = [];
+        $depth = 0;
+        for ($index = $open + 1; $index < count($tokens); $index++) {
+            $token = $tokens[$index];
+            if ($depth === 0) {
+                if ($token === ')') {
+                    break;
+                }
+                if (self::isToken($token, $pipeToken)) {
+                    $pipes[] = $index;
+                }
+            }
+            if (in_array($token, ['(', '[', '{'], true)
+                || (is_array($token) && in_array($token[0], [T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
+                $depth++;
+            } elseif (in_array($token, [')', ']', '}'], true)) {
+                $depth--;
+            }
+        }
+
+        return $pipes;
+    }
+
+    /**
+     * A wrapped arrow expression shares its continuation indentation with
+     * the following pipe. Array keys and match arm arrows are boundaries.
+     *
+     * @param list<array{int, string, int}|string> $tokens
+     * @param list<int> $tokenLines
+     */
+    private static function wrappedArrowOperator(array $tokens, array $tokenLines, int $function): ?int
+    {
+        $open = self::nextIndex($tokens, $function + 1);
+        if ($open !== null && self::isAmpersand($tokens[$open])) {
+            $open = self::nextIndex($tokens, $open + 1);
+        }
+        if ($open === null || $tokens[$open] !== '(') {
+            return null;
+        }
+
+        $close = self::matchingParen($tokens, $open);
+        if ($close === null) {
+            return null;
+        }
+
+        for ($index = self::nextIndex($tokens, $close + 1); $index !== null;
+            $index = self::nextIndex($tokens, $index + 1)) {
+            $token = $tokens[$index];
+            if (self::isToken($token, T_DOUBLE_ARROW)) {
+                return $tokenLines[$index] > $tokenLines[$close] ? $index : null;
+            }
+            if (in_array($token, [';', ',', '{', '}'], true)) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Find the one-based indentation reference for a split pipe by scanning
+     * backward across earlier stages and balanced groups in the left operand.
+     * At the outer depth, statement and list-item boundaries end the scan.
+     * An enclosing control-condition parenthesis uses its keyword's line.
+     * Source indentation can also distinguish a preceding block from a
+     * braced expression in the same chain.
+     *
+     * @param list<array{int, string, int}|string> $tokens
+     * @param list<int> $tokenLines One-based start line by token index.
+     * @param list<string> $lines Source text indexed by line number minus one.
+     * @param array<int, true> $caseColons Switch-label colon indices that end the scan at the outer depth.
+     * @param array<int, true> $wrappedArrows Wrapped fn arrow indices that keep the chain in the same context.
+     *                                      Other double arrows end the scan at the outer depth.
+     */
+    private static function pipeBaseLine(
+        array $tokens,
+        array $tokenLines,
+        array $lines,
+        array $caseColons,
+        array $wrappedArrows,
+        int $operator,
+    ): int {
+        $first = $operator;
+        $depth = 0;
+        for ($index = self::previousIndex($tokens, $operator - 1); $index !== null;
+            $index = self::previousIndex($tokens, $index - 1)) {
+            $token = $tokens[$index];
+            $id = is_array($token) ? $token[0] : null;
+
+            if ($depth === 0 && (in_array($token, [';', ','], true) || isset($caseColons[$index])
+                || in_array($id, [T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO], true)
+                || ($id === T_DOUBLE_ARROW && !isset($wrappedArrows[$index])))) {
+                break;
+            }
+
+            if (in_array($token, [')', ']', '}'], true)) {
+                // A preceding block can end without a semicolon. A pipe
+                // after a balanced brace expression is still part of its chain.
+                if ($token === '}' && $depth === 0 && $first !== $operator
+                    && $tokenLines[$first] > $tokenLines[$index]
+                    && (!is_array($tokens[$first]) || $tokens[$first][1] !== '|>')
+                    && strspn($lines[$tokenLines[$first] - 1], ' ')
+                        <= strspn($lines[$tokenLines[$index] - 1], ' ')) {
+                    break;
+                }
+                $depth++;
+            } elseif (in_array($token, ['(', '[', '{'], true)
+                || in_array($id, [T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
+                if ($depth === 0) {
+                    $control = $token === '(' ? self::previousIndex($tokens, $index - 1) : null;
+                    if (
+                        $control !== null
+                        && is_array($tokens[$control])
+                        && in_array(
+                            $tokens[$control][0],
+                            [T_IF, T_ELSEIF, T_WHILE, T_FOREACH, T_SWITCH, T_CASE, T_MATCH],
+                            true,
+                        )
+                    ) {
+                        return $tokenLines[$control];
+                    }
+                    break;
+                }
+                $depth--;
+            }
+
+            $first = $index;
+        }
+
+        return $tokenLines[$first];
     }
 
     /** @param list<array{int, string, int}|string> $tokens
