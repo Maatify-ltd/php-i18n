@@ -55,17 +55,17 @@ Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At prepa
 | Verified PHP support | Stable PHP 8.4 and 8.5 within the Composer eligibility range |
 | Extensions | `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | `maatify/exceptions` | `^1.1` |
-| `maatify/php-persistence` | `1.0.0-rc.2` |
+| `maatify/php-persistence` | `^1.0` (minimum `1.0.0`) |
 | `maatify/shared-common` | `^1.0` |
 | Database | MySQL (InnoDB, `utf8mb4`); MySQL 8.4 is the version exercised by the package verification |
 | Optional | `php-di/php-di` and `psr/container` only for the optional PHP-DI adapter (`suggest`) |
 
 ## Installation
 
-The exact command below resolves once `1.0.0-rc.3` is published on Packagist. Explicit RC allowances keep `minimum-stability: stable`. For the version available at preparation, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+The exact command below resolves once `1.0.0-rc.3` is published on Packagist. Only I18n requires an explicit RC allowance. Composer resolves the Stable Persistence dependency within `^1.0` while keeping `minimum-stability: stable`. For the version available at preparation, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
 
 ```bash
-composer require maatify/php-i18n:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-i18n:1.0.0-rc.3@RC
 ```
 
 For a fresh installation, create the database objects once from [schema/schema.i18n.sql](schema/schema.i18n.sql). The file begins with `DROP TABLE IF EXISTS` for the eight tables, so never apply it over existing I18n data. For an existing RC.1 or RC.2 database, follow the [RC.3 upgrade procedure](docs/guides/USAGE_GUIDE.md#rc3-schema-upgrade).
@@ -176,7 +176,7 @@ Maintained examples cover every material capability and run against a disposable
 
 ## Development and Testing
 
-Every CI gate invokes a local command from the standalone repository root, so each can be reproduced locally with the same verification contract. Prerequisites: a PHP version listed under [Requirements](#requirements), Composer, `actionlint` available on PATH for `composer check:workflows`, and, for the real-MySQL gates, Docker with Compose v2. `composer check:audit` needs Composer 2.10 or newer (a verification-time capability, not a consumer requirement). The disposable MySQL is defined once in [docker/mysql-integration/compose.yaml](docker/mysql-integration/compose.yaml) and driven by [scripts/ci/with-mysql.sh](scripts/ci/with-mysql.sh); Integration, examples and the consumer harness all reuse it, with run-scoped temporary credentials and teardown.
+Every CI gate invokes a local command from the standalone repository root, so each can be reproduced locally with the same verification contract. Prerequisites: a PHP version listed under [Requirements](#requirements), Composer, `jq` for `composer check:docs`, `actionlint` on PATH for `composer check:workflows`, and, for the real-MySQL gates, Docker with Compose v2. `composer check:audit` needs Composer 2.10 or newer (a verification-time capability, not a consumer requirement). The disposable MySQL is defined once in [docker/mysql-integration/compose.yaml](docker/mysql-integration/compose.yaml) and driven by [scripts/ci/with-mysql.sh](scripts/ci/with-mysql.sh); Integration, examples and the consumer harness all reuse it, with run-scoped temporary credentials and teardown.
 
 ```bash
 composer install

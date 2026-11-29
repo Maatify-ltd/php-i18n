@@ -9,6 +9,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PHP_BIN="${I18N_PHP_BIN:-php}"
 "${PHP_BIN}" "${ROOT}/scripts/ci/check-docs.php"
+"${PHP_BIN}" "${ROOT}/scripts/ci/check-release-presentation.php" "${ROOT}" "${1:-checkout}"
 
 probe_dir="$(mktemp -d)"
 trap 'rm -rf "${probe_dir}"' EXIT
@@ -43,3 +44,4 @@ for reference in '\101\164\150\141\162' '\141\164\150\141\162' 'LanguageCore' 'A
     fi
 done
 echo '[i18n-docs] Host reference regression checks passed'
+bash "${ROOT}/scripts/ci/test-release-verification.sh"
