@@ -337,7 +337,7 @@ The Host authorizes these operations and controls which requests can use a previ
 
 ### 6.2 Exception catalog
 
-Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`), extends a `maatify/exceptions` base through an abstract I18n category class, and carries a stable `I18nErrorCodeEnum` code. Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution and move settlement failures, and the transaction runner's `TransactionExecutionException`, is defined in [§6.3](#63-storage-failure-contract).
+Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`), and extends a `maatify/exceptions` base. Each exception carries a stable `I18nErrorCodeEnum` code, except `I18nInvalidArgumentException`, which extends the `maatify/exceptions` validation class directly and carries its generic `INVALID_ARGUMENT` code (`n/a` in the table). Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution and move settlement failures, and the transaction runner's `TransactionExecutionException`, is defined in [§6.3](#63-storage-failure-contract).
 
 | Exception | Category | Error code | Raised by |
 |---|---|---|---|
@@ -345,7 +345,7 @@ Every exception defined by the Package implements `Maatify\I18n\Exception\I18nEx
 | `DomainNotAllowedException` | business rule | `DOMAIN_NOT_ALLOWED` | governance policy |
 | `DomainScopeViolationException` | business rule | `DOMAIN_SCOPE_VIOLATION` | governance policy |
 | `InvalidLanguageCodeException` | business rule | `LANGUAGE_CODE_INVALID` | `LanguageCode`, `UpsertTranslationCommand`, `deleteTranslation`, `rekeyLanguageCode` |
-| `I18nInvalidArgumentException` | validation | n/a | commands, criteria, `changeCode`, `domainCoverage` |
+| `I18nInvalidArgumentException` | validation | n/a | commands, criteria, non-positive raw IDs accepted by services, scope/domain `moveToPosition` for a non-positive id or position (before any SQL, in the services and the MySQL repositories), `changeCode`, `domainCoverage` |
 | `TranslationKeyAlreadyExistsException` | conflict | `TRANSLATION_KEY_ALREADY_EXISTS` | `createKey`, `renameKey` |
 | `LanguageCodeAlreadyInUseException` | conflict | `LANGUAGE_CODE_ALREADY_IN_USE` | `rekeyLanguageCode` |
 | `ScopeAlreadyExistsException` / `DomainAlreadyExistsException` | conflict | `SCOPE_ALREADY_EXISTS` / `DOMAIN_ALREADY_EXISTS` | `create`, `changeCode` |
