@@ -141,8 +141,7 @@ final class PhpDiOptionalIntegrationTest extends TestCase
 
     public function testTheAdapterResolvesEveryPublicServiceWhenPhpDiIsAvailable(): void
     {
-        $builder = new ContainerBuilder();
-        I18nBindings::register($builder);
+        $builder = I18nBindings::createBuilder();
         $builder->addDefinitions([
             PDO::class => self::stubPdo(),
             ClockInterface::class => new SystemClock(new DateTimeZone('UTC')),

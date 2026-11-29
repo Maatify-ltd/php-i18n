@@ -6,6 +6,7 @@ namespace Maatify\I18n\Adapter\PhpDi;
 
 use DI\Container;
 use DI\ContainerBuilder;
+use Maatify\I18n\Exception\PhpDiUnavailableException;
 use Maatify\I18n\Management\Service\TranslationKeyPreviewService;
 use Maatify\I18n\Repository\DomainLanguageSummaryRepositoryInterface;
 use Maatify\I18n\Repository\DomainRepositoryInterface;
@@ -82,6 +83,26 @@ use Psr\Container\ContainerInterface;
  */
 final class I18nBindings
 {
+    /**
+     * Create a builder with the I18n bindings. The Host still supplies PDO and the clock.
+     *
+     * @return ContainerBuilder<Container>
+     * @throws PhpDiUnavailableException when either optional dependency is unavailable
+     */
+    public static function createBuilder(): ContainerBuilder
+    {
+        if (!class_exists(ContainerBuilder::class) || !interface_exists(ContainerInterface::class)) {
+            throw new PhpDiUnavailableException(
+                'The optional I18n PHP-DI adapter requires php-di/php-di and psr/container.',
+            );
+        }
+
+        $builder = new ContainerBuilder();
+        self::register($builder);
+
+        return $builder;
+    }
+
     /**
      * @param ContainerBuilder<Container> $builder
      */

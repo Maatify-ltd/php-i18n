@@ -120,6 +120,8 @@ final readonly class TranslationWriteService
     }
 
     /**
+     * Update the locked key. An unchanged stored description is a successful no-op.
+     *
      * @throws TranslationKeyNotFoundException
      * @throws I18nInvalidArgumentException when keyId is not positive
      */
@@ -141,9 +143,7 @@ final readonly class TranslationWriteService
                 return;
             }
 
-            if (!$this->keyRepository->updateDescription($keyId, $description)) {
-                throw new TranslationKeyNotFoundException($keyId);
-            }
+            $this->keyRepository->updateDescription($keyId, $description);
         });
     }
 

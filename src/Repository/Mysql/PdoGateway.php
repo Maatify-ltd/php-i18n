@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Maatify\I18n\Repository\Mysql;
 
 use Maatify\I18n\Exception\I18nStorageException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
+use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 use PDO;
 use PDOException;
 use PDOStatement;
@@ -18,7 +20,8 @@ use PDOStatement;
  *   value, which happens under PDO::ERRMODE_SILENT / WARNING) becomes an
  *   {@see I18nStorageException}. It can never masquerade as "no row",
  *   "empty collection" or a policy denial.
- * - A genuine "no row" is the only thing reported as null / empty / false.
+ * - A successful read returns null, an empty collection or false only when
+ *   no row matches. Mutation results describe the outcome of the write.
  */
 final readonly class PdoGateway
 {
@@ -139,6 +142,43 @@ final readonly class PdoGateway
     public function write(string $sql, array $params, string $operation): int
     {
         return $this->run($sql, $params, $operation)->rowCount();
+    }
+
+    /**
+     * Compare stored values around an UPDATE when MySQL may coerce the input.
+     * The row query selects the updated fields by ID and locks them FOR UPDATE.
+     * The runner joins a Host transaction or owns the transaction for this write.
+     *
+     * @param array<string, scalar|null> $params
+     * @throws I18nStorageException on a storage failure
+     * @throws PDOException a thrown PDO failure propagates unchanged
+     */
+    public function writeAndCheckStoredChange(
+        string $sql,
+        array $params,
+        string $rowSql,
+        int $id,
+        string $operation,
+    ): bool {
+        try {
+            return (new PdoTransactionRunner($this->pdo))->run(function () use ($sql, $params, $rowSql, $id, $operation): bool {
+                $identity = ['id' => $id];
+                $before = $this->fetchOne($rowSql, $identity, $operation . ':before');
+                if ($before === null) {
+                    return false;
+                }
+
+                $this->write($sql, $params, $operation);
+                $after = $this->fetchOne($rowSql, $identity, $operation . ':after');
+                if ($after === null) {
+                    throw new I18nStorageException($operation . ':after');
+                }
+
+                return $before !== $after;
+            });
+        } catch (TransactionExecutionException $failure) {
+            throw new I18nStorageException($operation . ':transaction', $failure);
+        }
     }
 
     /**

@@ -113,9 +113,22 @@ final readonly class MysqlTranslationKeyRepository implements TranslationKeyRepo
     /** Replace or clear the description; true means the SQL update changed a row. */
     public function updateDescription(int $id, ?string $description): bool
     {
+        $sql = 'UPDATE maa_i18n_keys SET description = :description WHERE id = :id';
+        $params = ['id' => $id, 'description' => $description];
+        // The input byte limit guarantees it fits VARCHAR(255) after client charset conversion.
+        if ($description !== null && (strlen($description) > 255 || !mb_check_encoding($description, 'UTF-8'))) {
+            return $this->gateway->writeAndCheckStoredChange(
+                $sql,
+                $params,
+                'SELECT CAST(description AS BINARY) AS description FROM maa_i18n_keys WHERE id = :id FOR UPDATE',
+                $id,
+                'key.updateDescription',
+            );
+        }
+
         return $this->gateway->write(
-            'UPDATE maa_i18n_keys SET description = :description WHERE id = :id',
-            ['id' => $id, 'description' => $description],
+            $sql . ' AND NOT (CAST(description AS BINARY) <=> CAST(CONVERT(:compare_description USING utf8mb4) AS BINARY))',
+            $params + ['compare_description' => $description],
             'key.updateDescription',
         ) > 0;
     }

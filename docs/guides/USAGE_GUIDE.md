@@ -221,9 +221,10 @@ $pdo->commit();   // or $pdo->rollBack(): both sides roll back together
 
 **Prerequisite:** `composer require php-di/php-di` in your application (it brings `psr/container`). The Core never needs it.
 
+`I18nBindings::createBuilder()` selects the adapter and registers the bindings. If either prerequisite is absent, it throws `PhpDiUnavailableException` with error code `PHP_DI_UNAVAILABLE` before constructing a builder. Hosts with an existing PHP-DI builder can pass it to `I18nBindings::register($builder)`.
+
 ```php
-$builder = new DI\ContainerBuilder();
-Maatify\I18n\Adapter\PhpDi\I18nBindings::register($builder);   // repositories + transaction runner
+$builder = Maatify\I18n\Adapter\PhpDi\I18nBindings::createBuilder();
 $builder->addDefinitions([
     PDO::class => $pdo,
     Maatify\SharedCommon\Contracts\ClockInterface::class => $clock,

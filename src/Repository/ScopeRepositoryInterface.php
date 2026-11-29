@@ -53,14 +53,14 @@ interface ScopeRepositoryInterface
     /**
      * Applies only the metadata fields supplied by the command.
      *
-     * @return bool whether the stored row changed
+     * @return bool true if the stored row changed; false if unchanged or missing
      */
     public function updateMetadata(UpdateScopeMetadataCommand $command): bool;
 
     /**
      * Persists the scope's active state.
      *
-     * @return bool whether the stored row changed
+     * @return bool true if the stored row changed; false if unchanged or missing
      */
     public function setActive(int $id, bool $isActive): bool;
 
