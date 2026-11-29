@@ -1179,6 +1179,68 @@ switch (true) {
 PHP,
             'a split pipe operator must be indented once from its statement',
         ],
+        'a pipe in a multiline foreach iterable expression shares the continuation indentation' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+foreach (
+    $rows
+    |> array_values(...) as $row
+) {
+    echo $row;
+}
+PHP,
+            null,
+        ],
+        'a pipe in a multiline foreach iterable expression rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+foreach (
+    $rows
+        |> array_values(...) as $row
+) {
+    echo $row;
+}
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+        'a pipe in a multiline match subject expression shares the continuation indentation' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+$result = match (
+    $source
+    |> trim(...)
+) {
+    '' => null,
+    default => $source,
+};
+PHP,
+            null,
+        ],
+        'a pipe in a multiline match subject expression rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+$result = match (
+    $source
+        |> trim(...)
+) {
+    '' => null,
+    default => $source,
+};
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
     ];
 }
 

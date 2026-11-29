@@ -310,8 +310,15 @@ final class PerCs31SourceChecker
                 || in_array($id, [T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
                 if ($depth === 0) {
                     $control = $token === '(' ? self::previousIndex($tokens, $index - 1) : null;
-                    if ($control !== null && is_array($tokens[$control])
-                        && in_array($tokens[$control][0], [T_IF, T_ELSEIF, T_WHILE, T_SWITCH, T_CASE], true)) {
+                    if (
+                        $control !== null
+                        && is_array($tokens[$control])
+                        && in_array(
+                            $tokens[$control][0],
+                            [T_IF, T_ELSEIF, T_WHILE, T_FOREACH, T_SWITCH, T_CASE, T_MATCH],
+                            true,
+                        )
+                    ) {
                         return $tokenLines[$control];
                     }
                     break;
