@@ -1,9 +1,6 @@
 # ADR-019: Host-Owned Language Identity — Exact Nullable `language_code` in I18n
 
-> **Naming note (current namespace).** This record was written when the tables were unprefixed (`i18n_*`).
-> The Package-owned tables are now `maa_i18n_scopes`, `maa_i18n_domains`, `maa_i18n_domain_scopes`,
-> `maa_i18n_keys`, `maa_i18n_translations`, `maa_i18n_domain_language_summary`, `maa_i18n_key_stats`.
-> The logical identity decision below is unchanged. [ADR-024](ADR-024-exact-language-write-integrity.md) records the current collation and transaction-level write protection.
+> **Historical context and current contract.** The original decision used unprefixed table names (`i18n_*`) and the `utf8mb4_bin` collation. The Host still owns language identity. The [Package Reference](../../I18N_PACKAGE_REFERENCE.md#4-language-code-contract) defines the current language-code contract and [schema](../../I18N_PACKAGE_REFERENCE.md#8-persistence-and-schema). [ADR-024](ADR-024-exact-language-write-integrity.md) records the later adoption of `utf8mb4_0900_bin` and transaction-level write protection.
 
 **Status:** ACTIVE
 **Date:** 2026-09-30
@@ -32,7 +29,7 @@ That makes I18n unable to run without LanguageCore and puts Host policy (which l
 3. **No fallback inside I18n.** A read for `ar` reads `ar` only; a read for `NULL` reads `NULL` only; a miss returns the fail-soft empty result. Fallback is a Host policy.
 4. **No semantic language validation inside I18n.** I18n does not check that a code exists, is active, is default or is supported. It validates only the technical storage contract (§3).
 5. **No LanguageCore dependency** in `Modules/I18n`: no repository, service, DTO or exception from LanguageCore, and no FK/JOIN to `languages` or any other Host language table.
-6. **No silent normalization.** Codes are stored exactly as given (no lowercase, no trim-and-store). The column collation is binary (`utf8mb4_bin`) so `ar` and `AR` are distinct identities.
+6. **No silent normalization.** Codes are stored exactly as given (no lowercase, no trim-and-store). The original binary collation (`utf8mb4_bin`) distinguished `ar` and `AR`. The current `utf8mb4_0900_bin` collation also distinguishes `ar` and `ar `, as specified in the [current language-code contract](../../I18N_PACKAGE_REFERENCE.md#4-language-code-contract).
 
 ## 3. Storage Contract
 
@@ -77,7 +74,7 @@ Because the code is now the stable external identity inside I18n, renaming a lan
 
 * No database-level referential integrity between translations and Host languages. A code with no Host language is an orphan **by Host policy**, not an I18n error; the Host decides whether to surface or purge it.
 * The Host implements fallback explicitly, including its application default and any per-language fallback.
-* Binary collation requires Host joins against `languages.code` to state `COLLATE utf8mb4_bin` explicitly.
+* The original guidance used `COLLATE utf8mb4_bin` for Host joins against `languages.code` in the original schema. For current MySQL joins on `utf8mb4` language codes, use `utf8mb4_0900_bin` (NO PAD) so `ar` and `ar ` remain distinct. See the [Package Reference](../../I18N_PACKAGE_REFERENCE.md#4-language-code-contract).
 
 ## 8. Rejected Alternatives
 

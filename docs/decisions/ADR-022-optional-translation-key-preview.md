@@ -18,4 +18,6 @@ The Host authorizes management operations and chooses which requests can use a p
 
 ## Rationale and consequences
 
-Separate installation keeps the seven core tables sufficient for ordinary translation use. Keeping the preview at the presentation boundary lets PHP and JavaScript consumers reuse the same selection without adding preview state to shared translation caches. Hosts opting in install the extra table, wire authorization and request selection, and manage transactions that include their own writes.
+The core schema had seven tables when this decision was made. [ADR-024](ADR-024-exact-language-write-integrity.md) later added the language write-lock table. The [Package Reference](../../I18N_PACKAGE_REFERENCE.md#8-persistence-and-schema) lists the eight current core tables. The optional preview table remains a separate installation.
+
+Keeping the preview at the presentation boundary lets PHP and JavaScript consumers reuse the same selection without adding preview state to shared translation caches. Hosts opting in install the extra table, wire authorization and request selection, and manage transactions that include their own writes.
