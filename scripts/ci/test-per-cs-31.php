@@ -1032,6 +1032,14 @@ $result = $source|>trim(...);
 PHP,
             'the pipe operator must have a space before and after it',
         ],
+        'a tab before a pipe does not replace the required space' => [
+            "<?php\n" . '$result = $source' . "\t|> trim(...);",
+            'the pipe operator must have a space before and after it',
+        ],
+        'a tab after a pipe does not replace the required space' => [
+            "<?php\n" . '$result = $source |>' . "\ttrim(...);",
+            'the pipe operator must have a space before and after it',
+        ],
         'an inline pipe remains valid' => [
             <<<'PHP'
 <?php
@@ -1063,6 +1071,68 @@ $result = consume(
         |> trim(...),
     $fallback,
 );
+PHP,
+            null,
+        ],
+        'a pipe in a multiline condition is indented from its control statement' => [
+            <<<'PHP'
+<?php
+if (
+    $value
+    |> trim(...)
+) {
+    echo $value;
+}
+PHP,
+            null,
+        ],
+        'all for clauses indent top-level pipes once from the for statement' => [
+            <<<'PHP'
+<?php
+for (
+    $value = $input
+    |> trim(...);
+    $value
+    |> strlen(...);
+    $value = $value
+    |> trim(...)
+) {
+    echo $value;
+}
+PHP,
+            null,
+        ],
+        'a top-level pipe in the for condition rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+for (
+    $value = $input;
+    $value
+        |> strlen(...);
+    $value = $input
+) {
+    echo $value;
+}
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+        'a pipe in a wrapped arrow body shares the continuation indentation' => [
+            <<<'PHP'
+<?php
+$normalize = fn(string $value): string
+    => $value
+    |> trim(...);
+PHP,
+            null,
+        ],
+        'a pipe in a match arm is indented from its value' => [
+            <<<'PHP'
+<?php
+$result = match ($key) {
+    'key' => $value
+        |> trim(...),
+    default => $value,
+};
 PHP,
             null,
         ],
