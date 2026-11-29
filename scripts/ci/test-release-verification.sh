@@ -95,9 +95,9 @@ GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00
 reference="$(git -C "$qualified" rev-parse HEAD)"
 git -C "$qualified" -c tag.gpgsign=false tag "v$target" "$reference"
 mkdir "$work/bin" "$work/install-tmp"
-jq -n --arg ref "$reference" --arg tag "v$target" '
+jq -n --arg ref "$reference" --arg tag "v$target" --arg normalized "1.0.0.0-RC${target##*.}" '
   {packages:{"maatify/php-i18n":[{
-    name:"maatify/php-i18n", version:$tag,
+    name:"maatify/php-i18n", version:$tag, version_normalized:$normalized,
     source:{type:"git",url:"https://example.invalid/test.git",reference:$ref},
     dist:{type:"zip",url:"https://example.invalid/test.zip",reference:$ref,shasum:""}
   }]}}
@@ -153,6 +153,10 @@ printf '%s\n' '<?php namespace Maatify\I18n\Consumer\Service; final class Transl
 if [[ -f "$shim/changed-content" ]]; then
     printf '\nchanged\n' >> vendor/maatify/php-i18n/README.md
 fi
+if [[ -f "$shim/linked-content" ]]; then
+    mv vendor/maatify/php-i18n/README.md "$shim/matching-readme.md"
+    ln -s "$shim/matching-readme.md" vendor/maatify/php-i18n/README.md
+fi
 SH
 chmod +x "$work/bin/curl" "$work/bin/composer"
 
@@ -193,13 +197,31 @@ expect_registry_failure '.packages["maatify/php-i18n"] = []'
 expect_registry_failure '.packages["maatify/php-i18n"][0].dist.reference = "wrong-sha"'
 expect_registry_failure '.packages["maatify/php-i18n"] += [.packages["maatify/php-i18n"][0] | .dist.url = "https://example.invalid/conflict.zip"]'
 expect_registry_failure '.packages["maatify/php-i18n"] += [.packages["maatify/php-i18n"][0] | .dist.reference = "wrong-sha"]'
+expect_registry_failure '.packages["maatify/php-i18n"] += [.packages["maatify/php-i18n"][0]
+    | .version = "V1.0.0-RC.3" | .dist.url = "https://example.invalid/conflict.zip"]'
+expect_registry_failure '.minified = "composer/2.0" | .packages["maatify/php-i18n"] += [
+    {version:"V1.0.0-RC.3",dist:(.packages["maatify/php-i18n"][0].dist | .url = "https://example.invalid/conflict.zip")}
+]'
+expect_registry_failure '.minified = "composer/2.0" | .packages["maatify/php-i18n"] |=
+    [(.[0] | .version = "v1.0.0-rc.4" | .version_normalized = "1.0.0.0-RC4"),
+     (.[0] | del(.name, .source) | .dist = "__unset")]'
+jq '.minified = "composer/2.0" | .packages["maatify/php-i18n"] |=
+    [(.[0] | .version = "v1.0.0-rc.4" | .version_normalized = "1.0.0.0-RC4"),
+     (.[0] | del(.name, .source, .dist))]' "$work/registry.json" > "$work/registry-response.json"
+pav "$reference" > "$work/minified.log"
+grep -Fq 'cleanup=pass exit=0' "$work/minified.log"
+rm "$work/registry-response.json"
 
 installed_error='Installed I18n does not match the exact Packagist dist and reference'
 expect_installed_failure '.packages |= map(select(.name != "maatify/php-i18n"))' "$installed_error"
 expect_installed_failure '.packages += [.packages[0]]' "$installed_error"
 expect_installed_failure '.packages += [.packages[0] | .version = "v1.0.0-rc.2"]' "$installed_error"
 expect_installed_failure '.packages[0]."installation-source" = "source"' "$installed_error"
+expect_installed_failure '.packages[0].version_normalized = "1.0.0.0-RC2"' "$installed_error"
 expect_installed_failure '.packages += [.packages[1] | .version = "v1.0.1"]' 'Expected one installed eligible Persistence record'
+touch "$work/linked-content"
+expect_failure 'Expected regular files and directories in the qualified and installed artifacts' pav "$reference"
+rm "$work/linked-content"
 touch "$work/changed-content"
 expect_failure 'README.md' pav "$reference"
 test -z "$(ls -A "$work/install-tmp")"

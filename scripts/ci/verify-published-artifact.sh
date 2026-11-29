@@ -36,13 +36,21 @@ mkdir "$work/expected" "$work/consumer" "$work/home" "$work/composer-home" "$wor
 git -C "$root" archive --format=tar "$reference" > "$work/expected.tar"
 tar -xf "$work/expected.tar" -C "$work/expected"
 curl -qfsS "https://repo.packagist.org/p2/$package.json" > "$work/registry.json"
-if ! jq -es --arg package "$package" --arg tag "$tag" --arg ref "$reference" '
+normalized_version="1.0.0.0-RC${tag##*.}"
+if ! jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normalized_version" --arg ref "$reference" '
   select(length == 1)
-  | .[0].packages[$package]
+  | .[0] as $response
+  | $response.packages[$package]
   | select(type == "array")
-  | map(select(.version == $tag or .version == ($tag | ltrimstr("v"))))
+  | select(all(.[]; type == "object"))
+  | if $response.minified == "composer/2.0" then
+      # Composer p2 records inherit unchanged top-level fields from the preceding version.
+      [foreach .[] as $record ({}; . + $record | with_entries(select(.value != "__unset")))]
+    elif $response.minified == null then .
+    else empty end
+  | map(select(.version_normalized == $normalized or .version == $tag or .version == ($tag | ltrimstr("v"))))
   | select(length == 1)
-  | .[0] | select(.name == $package and .version == $tag)
+  | .[0] | select(.name == $package and .version == $tag and .version_normalized == $normalized)
   | select(.source.reference == $ref and .dist.reference == $ref)
   | select((.dist.type | type == "string" and length > 0) and (.dist.url | type == "string" and length > 0))
   | {name, version, source, dist}
@@ -101,13 +109,14 @@ printf '[published-artifact] exact requirements: %s\n' "${requirements[*]}"
 isolated_composer require "${requirements[@]}" "$install_preference" --no-interaction \
     > "$work/composer-install.log" 2>&1 || { cat "$work/composer-install.log" >&2; exit 1; }
 
-if ! jq -es --arg package "$package" --arg tag "$tag" --slurpfile registry "$work/resolved-release.json" '
+if ! jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normalized_version" \
+    --slurpfile registry "$work/resolved-release.json" '
   select(length == 1)
   | .[0].packages
   | select(type == "array")
   | map(select(.name == $package))
   | select(length == 1)
-  | .[0] | select(.version == $tag)
+  | .[0] | select(.version == $tag and .version_normalized == $normalized)
   | select(."installation-source" == "dist" and ."install-path" == "../maatify/php-i18n")
   | select(.source == $registry[0].source and .dist == $registry[0].dist)
   | {name, version, "installation-source", "install-path", source, dist}
@@ -132,6 +141,11 @@ if [[ -n "$constraint" ]]; then
 fi
 
 installed="$work/consumer/vendor/maatify/php-i18n"
+if ! special_path="$(find "$work/expected" "$installed" ! -type d ! -type f -print -quit)" \
+    || [[ -n "$special_path" ]]; then
+    printf '[published-artifact] Expected regular files and directories in the qualified and installed artifacts\n' >&2
+    exit 1
+fi
 diff -qr "$work/expected" "$installed"
 for file in composer.json README.md LICENSE CHANGELOG.md SECURITY.md \
     I18N_PACKAGE_REFERENCE.md docs/guides/USAGE_GUIDE.md llms.txt \
