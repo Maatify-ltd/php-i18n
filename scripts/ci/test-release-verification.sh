@@ -102,11 +102,22 @@ jq -n --arg ref "$reference" --arg tag "v$target" '
     dist:{type:"zip",url:"https://example.invalid/test.zip",reference:$ref,shasum:""}
   }]}}
 ' > "$work/registry.json"
+jq '
+  {packages:[
+    (.packages["maatify/php-i18n"][0] + {"installation-source":"dist","install-path":"../maatify/php-i18n"}),
+    {name:"maatify/php-persistence",version:"v1.0.0","installation-source":"dist"}
+  ]}
+' "$work/registry.json" > "$work/installed.json"
 cat > "$work/bin/curl" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $# -eq 2 && "$1" == '-qfsS' && "$2" == 'https://repo.packagist.org/p2/maatify/php-i18n.json' ]]
-cat "$(dirname "$0")/../registry.json"
+shim="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ -f "$shim/registry-response.json" ]]; then
+    cat "$shim/registry-response.json"
+else
+    cat "$shim/registry.json"
+fi
 SH
 cat > "$work/bin/composer" <<'SH'
 #!/usr/bin/env bash
@@ -118,22 +129,26 @@ if [[ "$1" == '--version' ]]; then
     echo 'Fixture Composer'
     exit 0
 fi
+if [[ "$1" == config ]]; then
+    [[ $# -eq 3 && "$2" == '--list' && "$3" == '--source' && -z "${COMPOSER_AUTH:-}" ]]
+    printf '%s\n' \
+        '[preferred-install] dist (default)' \
+        '[repositories.packagist.org.type] composer (default)' \
+        '[repositories.packagist.org.url] https://repo.packagist.org (default)' \
+        '[github-oauth.example.invalid] test-only-credential (fixture)'
+    exit 0
+fi
 [[ $# -eq 4 && "$1" == require && "$2" == 'maatify/php-i18n:1.0.0-rc.3@RC' ]]
 [[ "$3" == '--prefer-install=dist' && "$4" == '--no-interaction' ]]
 jq -e '."minimum-stability" == "stable" and ."prefer-stable" == true' composer.json >/dev/null
 mkdir -p vendor/maatify/php-i18n vendor/composer
 git -C "$shim/qualified" archive HEAD | tar -xf - -C vendor/maatify/php-i18n
 
-mode=dist
-if [[ -f "$shim/source-mode" ]]; then
-    mode=source
+if [[ -f "$shim/installed-response.json" ]]; then
+    cp "$shim/installed-response.json" vendor/composer/installed.json
+else
+    cp "$shim/installed.json" vendor/composer/installed.json
 fi
-jq --arg mode "$mode" '
-  {packages:[
-    (.packages["maatify/php-i18n"][0] + {"installation-source":$mode,"install-path":"../maatify/php-i18n"}),
-    {name:"maatify/php-persistence",version:"v1.0.0","installation-source":"dist"}
-  ]}
-' "$shim/registry.json" > vendor/composer/installed.json
 printf '%s\n' '<?php namespace Maatify\I18n\Consumer\Service; final class TranslationReadService {}' > vendor/autoload.php
 if [[ -f "$shim/changed-content" ]]; then
     printf '\nchanged\n' >> vendor/maatify/php-i18n/README.md
@@ -142,16 +157,50 @@ SH
 chmod +x "$work/bin/curl" "$work/bin/composer"
 
 pav() {
-    TMPDIR="$work/install-tmp" PATH="$work/bin:$PATH" \
+    TMPDIR="$work/install-tmp" PATH="$work/bin:$PATH" COMPOSER_AUTH='test-only-environment' \
         bash "$qualified/scripts/ci/verify-published-artifact.sh" "v$target" "$1"
+}
+
+expect_registry_failure() {
+    jq "$1" "$work/registry.json" > "$work/registry-response.json"
+    expect_failure 'Expected one exact Packagist release record' pav "$reference"
+    if grep -Fq 'exact requirements:' "$work/failure.log"; then
+        printf '[release-regression] Invalid registry metadata reached installation\n' >&2
+        exit 1
+    fi
+    rm "$work/registry-response.json"
+}
+
+expect_installed_failure() {
+    jq "$1" "$work/installed.json" > "$work/installed-response.json"
+    expect_failure "$2" pav "$reference"
+    rm "$work/installed-response.json"
 }
 pav "$reference" > "$work/verified.log"
 grep -Fq 'cleanup=pass exit=0' "$work/verified.log"
+grep -Fq 'Fixture Composer' "$work/verified.log"
+grep -Fxq '[preferred-install] dist (default)' "$work/verified.log"
+grep -Fxq '[repositories.packagist.org.url] https://repo.packagist.org (default)' "$work/verified.log"
+grep -Fxq '[published-artifact] Composer root settings: {"minimum-stability":"stable","prefer-stable":true}' "$work/verified.log"
+grep -Fxq '[published-artifact] Effective install override: --prefer-install=dist' "$work/verified.log"
+if grep -Eq 'test-only-(credential|environment)' "$work/verified.log"; then
+    printf '[release-regression] Unexpected credential in Composer evidence\n' >&2
+    exit 1
+fi
+
 expect_failure 'tag does not identify the recorded qualified SHA' pav 0123456789012345678901234567890123456789
-touch "$work/source-mode"
-expect_failure 'Installed I18n does not match the exact Packagist dist and reference' pav "$reference"
-rm "$work/source-mode"
+expect_registry_failure '.packages["maatify/php-i18n"] = []'
+expect_registry_failure '.packages["maatify/php-i18n"][0].dist.reference = "wrong-sha"'
+expect_registry_failure '.packages["maatify/php-i18n"] += [.packages["maatify/php-i18n"][0] | .dist.url = "https://example.invalid/conflict.zip"]'
+expect_registry_failure '.packages["maatify/php-i18n"] += [.packages["maatify/php-i18n"][0] | .dist.reference = "wrong-sha"]'
+
+installed_error='Installed I18n does not match the exact Packagist dist and reference'
+expect_installed_failure '.packages |= map(select(.name != "maatify/php-i18n"))' "$installed_error"
+expect_installed_failure '.packages += [.packages[0]]' "$installed_error"
+expect_installed_failure '.packages += [.packages[0] | .version = "v1.0.0-rc.2"]' "$installed_error"
+expect_installed_failure '.packages[0]."installation-source" = "source"' "$installed_error"
+expect_installed_failure '.packages += [.packages[1] | .version = "v1.0.1"]' 'Expected one installed eligible Persistence record'
 touch "$work/changed-content"
 expect_failure 'README.md' pav "$reference"
 test -z "$(ls -A "$work/install-tmp")"
-printf '[release-regression] Qualification, publication transition, Stable dist, byte mismatch and cleanup verified\n'
+printf '[release-regression] Qualification, publication transition, unique dist evidence, Composer settings, byte mismatch and cleanup verified\n'
