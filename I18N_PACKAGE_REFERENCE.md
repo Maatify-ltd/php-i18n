@@ -130,7 +130,7 @@ Constructor: `(TransactionRunnerInterface, TranslationKeyRepositoryInterface, Tr
 |---|---|---|
 | `createKey(CreateKeyCommand): int` | id of the new key | `ScopeNotAllowedException`, `DomainNotAllowedException`, `DomainScopeViolationException`, `TranslationKeyAlreadyExistsException`, `TranslationKeyCreateFailedException` |
 | `renameKey(RenameKeyCommand): void` | renames and/or moves a key to a target allowed by the configured governance policy and preserves the id and translations | governance exceptions above, `TranslationKeyNotFoundException`, `TranslationKeyAlreadyExistsException` |
-| `updateKeyDescription(int $keyId, string $description): void` | updates the description; a repeated value is a successful no-op | `I18nInvalidArgumentException` for a non-positive keyId, `TranslationKeyNotFoundException` |
+| `updateKeyDescription(int $keyId, string $description): void` | updates the description of an existing key. An unchanged stored value is a successful no-op | `I18nInvalidArgumentException` for a non-positive keyId, `TranslationKeyNotFoundException` for a missing key |
 | `upsertTranslation(UpsertTranslationCommand): int` | id of the translation row; a new row refreshes derived layers, while a type-only update does not alter counts | `TranslationKeyNotFoundException`, `TranslationUpsertFailedException` |
 | `deleteTranslation(?string $languageCode, int $keyId): void` | deletes the exact scope's row if present; deleting a missing row is a no-op | `I18nInvalidArgumentException` for a non-positive keyId, `InvalidLanguageCodeException`, `TranslationKeyNotFoundException` |
 | `rekeyLanguageCode(string $oldCode, string $newCode): int` | number of re-keyed translations; `0` when both codes are equal | `InvalidLanguageCodeException`, `LanguageCodeAlreadyInUseException` |
@@ -152,7 +152,7 @@ All constructors take a `TransactionRunnerInterface` first. Fail-hard.
 - `changeCode` throws `I18nInvalidArgumentException` for a non-positive id, an empty new code or one longer than 32 (scope) or 64 (domain) characters; `ScopeInUseException` / `DomainInUseException` when the current code is used by an assignment or a key; `ScopeAlreadyExistsException` / `DomainAlreadyExistsException` when the new code is taken; `ScopeNotFoundException` / `DomainNotFoundException` for an unknown positive id.
 - `moveToPosition` is delegated to `maatify/php-persistence` ordering (positions are clamped); an unknown id throws `ScopeNotFoundException` / `DomainNotFoundException`.
 - `assign` / `unassign` throw `ScopeNotFoundException`, `DomainNotFoundException`, and respectively `DomainScopeAlreadyAssignedException` / `DomainScopeNotAssignedException`.
-- `updateMetadata` and `setActive` throw `ScopeNotFoundException` / `DomainNotFoundException` for an unknown positive id. A repeated metadata or active-state value remains a successful no-op.
+- `updateMetadata` and `setActive` throw `ScopeNotFoundException` / `DomainNotFoundException` for an unknown positive id. On an existing row, an unchanged stored value is a successful no-op, including when MySQL accepts input that produces the same stored metadata.
 
 ### 5.4 Management reads (`Management\Service`)
 
@@ -288,7 +288,7 @@ All carry a `PageRequest $page = new PageRequest()`. Empty required codes and no
 
 ### 5.11 Repository contracts, MySQL implementations and PHP-DI adapter
 
-**Contracts (`Repository\*Interface`)** are public so a Host can compose, decorate or substitute persistence: `ScopeRepositoryInterface`, `DomainRepositoryInterface`, `DomainScopeRepositoryInterface`, `TranslationKeyRepositoryInterface`, `TranslationRepositoryInterface`, `TranslationQueryRepositoryInterface`, `DomainLanguageSummaryRepositoryInterface`, `KeyStatsRepositoryInterface`, `I18nOperationalStatsRepositoryInterface`. Their failure contract: a genuine "no row" is `null`, empty or `false`; a storage failure never masquerades as one (see [section 6.3](#63-storage-failure-contract)).
+**Contracts (`Repository\*Interface`)** are public so a Host can compose, decorate or substitute persistence: `ScopeRepositoryInterface`, `DomainRepositoryInterface`, `DomainScopeRepositoryInterface`, `TranslationKeyRepositoryInterface`, `TranslationRepositoryInterface`, `TranslationQueryRepositoryInterface`, `DomainLanguageSummaryRepositoryInterface`, `KeyStatsRepositoryInterface`, `I18nOperationalStatsRepositoryInterface`. A successful read with no matching rows returns `null`, an empty collection or `false`, depending on the method. Writes follow the outcome contracts below. Storage failures propagate separately (see [section 6.3](#63-storage-failure-contract)).
 
 **MySQL implementations (`Repository\Mysql\Mysql*Repository`)** are the supported implementations of those contracts: `MysqlScopeRepository`, `MysqlDomainRepository`, `MysqlDomainScopeRepository`, `MysqlTranslationKeyRepository`, `MysqlTranslationRepository`, `MysqlTranslationQueryRepository`, `MysqlDomainLanguageSummaryRepository`, `MysqlKeyStatsRepository`, `MysqlI18nOperationalStatsRepository`. Constructors: every repository takes `PDO $pdo`; `MysqlTranslationRepository` additionally takes `Maatify\SharedCommon\Contracts\ClockInterface $clock`; `MysqlTranslationKeyRepository` and `MysqlTranslationQueryRepository` accept an optional `PdoPaginator` as a second argument.
 
@@ -297,12 +297,14 @@ Command-repository mutation return contracts follow this matrix:
 | Operation | Repository result | Contract |
 |---|---|---|
 | Scope/domain/key `create` | `int` | generated row ID |
-| Scope/domain `updateMetadata`, `setActive`; key `updateDescription` | `bool` | true when a stored value changes, false when the row is unchanged or missing, with either PDO found-rows mode. Services lock/read first, so an unchanged value remains a successful no-op |
+| Scope/domain `updateMetadata`, `setActive`; key `updateDescription` | `bool` | true when a stored value changes, false when the row is unchanged or missing, with either PDO found-rows mode |
 | Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a zero-row move on an existing target, a Persistence Ordering execution failure, or a Persistence transaction-control failure from the move raises `I18nStorageException`; thrown PDO errors propagate unchanged |
 | `DomainScopeRepositoryInterface::unassign` | `bool` | whether the exact mapping row was deleted |
 | `TranslationRepositoryInterface::deleteByLanguageAndKey` | `bool` | whether the exact translation row was deleted |
 
-The changed-row result reflects the stored value after MySQL applies the session's SQL mode. When text input may be converted or truncated, the repository compares the values under a row lock around its UPDATE. It joins any active Host transaction or owns a transaction for that operation. A strict-mode rejection propagates as the original `PDOException`. A failure reported by the transaction runner is retained as the cause of `I18nStorageException`.
+The changed-row result reflects the stored value after MySQL applies the session's SQL mode. The corresponding Services establish existence with a locking read in the write transaction. A missing row at that read raises the corresponding not-found exception. A successful write that leaves an existing row unchanged completes as a no-op, including after conversion or truncation.
+
+When text input may be converted or truncated, the repository compares the values under a row lock around its UPDATE. It joins an active transaction, including one started by the Service inside the operation, or owns the transaction when invoked directly without one. A thrown PDO error propagates unchanged. A non-throwing BEGIN or COMMIT failure reported by the repository's transaction runner is retained as the cause of `I18nStorageException`.
 
 `GuardedLanguageRekeyRepositoryInterface` is the optional repository contract for an atomic destination check. Implement it only when `rekeyLanguageCode()` rejects an occupied destination while preventing concurrent writes from bypassing that check. The MySQL repository implements it. The write service keeps the destination preflight for existing implementations of `TranslationRepositoryInterface`.
 

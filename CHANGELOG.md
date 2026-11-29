@@ -18,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - Report an explicit capability error when selecting the optional PHP-DI adapter without its prerequisites. Existing Host builders can still register the I18n bindings directly.
-- Preserve changed-row results for scope and domain metadata or activity and key descriptions in either PDO found-rows mode.
+- Preserve changed-row results for scope and domain metadata or activity and key descriptions in either PDO found-rows mode. Management services accept unchanged stored values on existing rows, including text MySQL accepts but truncates.
 - Propagate Ordering storage failures as `I18nStorageException` with the original Persistence cause. An unconfirmed move settlement raises a storage error before any absence check. A thrown `PDOException` retains its identity.
 - Protect language re-keying from stale snapshots and concurrent translation writers.
 - Preserve trailing spaces and valid RC.2 codes containing NUL and non-breaking space. Reject Unicode whitespace-only codes and codes that are empty under the RC.2 `trim()` check.

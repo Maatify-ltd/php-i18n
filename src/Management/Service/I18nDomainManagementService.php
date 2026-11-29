@@ -59,6 +59,8 @@ final readonly class I18nDomainManagementService
     }
 
     /**
+     * Update a locked domain. An unchanged stored value is a successful no-op.
+     *
      * @throws DomainNotFoundException
      * @throws I18nInvalidArgumentException when id is not positive
      */
@@ -72,9 +74,7 @@ final readonly class I18nDomainManagementService
                 return;
             }
 
-            if (!$this->repository->updateMetadata($command)) {
-                throw new DomainNotFoundException((string) $command->id);
-            }
+            $this->repository->updateMetadata($command);
         });
     }
 
@@ -99,9 +99,7 @@ final readonly class I18nDomainManagementService
                 return;
             }
 
-            if (!$this->repository->setActive($id, $isActive)) {
-                throw new DomainNotFoundException((string) $id);
-            }
+            $this->repository->setActive($id, $isActive);
         });
     }
 

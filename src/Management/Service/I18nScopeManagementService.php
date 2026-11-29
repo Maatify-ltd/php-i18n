@@ -59,6 +59,8 @@ final readonly class I18nScopeManagementService
     }
 
     /**
+     * Update a locked scope. An unchanged stored value is a successful no-op.
+     *
      * @throws ScopeNotFoundException
      * @throws I18nInvalidArgumentException when id is not positive
      */
@@ -72,9 +74,7 @@ final readonly class I18nScopeManagementService
                 return;
             }
 
-            if (!$this->repository->updateMetadata($command)) {
-                throw new ScopeNotFoundException((string) $command->id);
-            }
+            $this->repository->updateMetadata($command);
         });
     }
 
@@ -99,9 +99,7 @@ final readonly class I18nScopeManagementService
                 return;
             }
 
-            if (!$this->repository->setActive($id, $isActive)) {
-                throw new ScopeNotFoundException((string) $id);
-            }
+            $this->repository->setActive($id, $isActive);
         });
     }
 

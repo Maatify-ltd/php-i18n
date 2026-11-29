@@ -20,7 +20,8 @@ use PDOStatement;
  *   value, which happens under PDO::ERRMODE_SILENT / WARNING) becomes an
  *   {@see I18nStorageException}. It can never masquerade as "no row",
  *   "empty collection" or a policy denial.
- * - A genuine "no row" is the only thing reported as null / empty / false.
+ * - A successful read returns null, an empty collection or false only when
+ *   no row matches. Mutation results describe the outcome of the write.
  */
 final readonly class PdoGateway
 {
