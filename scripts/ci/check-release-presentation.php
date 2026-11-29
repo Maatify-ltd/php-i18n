@@ -67,9 +67,11 @@ $liveState = 'Release Candidate [`' . $target . '`](' . $packagist . $target . '
 $liveSupport = 'I18n has no Published Stable release or Stable support line.';
 foreach (['README.md', 'SECURITY.md', 'llms.txt', 'I18N_PACKAGE_REFERENCE.md', 'docs/guides/USAGE_GUIDE.md'] as $path) {
     $content = $documents[$path];
+    $claimsStableSupport = preg_match('/\b(?:is|now)\s+(?:a\s+)?supported Stable\b/i', $content) === 1
+        || preg_match('/\bStable\h+support\h+is\h+(?:now\h+)?available\b/i', $content) === 1;
     if ($published) {
         if (!str_contains($content, $liveState) || !str_contains($content, $liveSupport)
-            || str_contains($content, $candidateState)) {
+            || str_contains($content, $candidateState) || $claimsStableSupport) {
             $errors[] = $path . ': show current availability of the exact RC and actual Stable support state';
         }
 
@@ -80,7 +82,7 @@ foreach (['README.md', 'SECURITY.md', 'llms.txt', 'I18N_PACKAGE_REFERENCE.md', '
         || ($path !== 'SECURITY.md' && !str_contains($content, $previousAtPreparation))
         || str_contains($content, $liveState)
         || preg_match('/\b(?:published|available)\s+Release Candidate\s+`' . preg_quote($target, '/') . '`/i', $content) === 1
-        || preg_match('/\b(?:is|now)\s+(?:a\s+)?supported Stable\b/i', $content) === 1) {
+        || $claimsStableSupport) {
         $errors[] = $path . ': keep exact artifact identity, prior RC availability and support scoped to preparation';
     }
 }
@@ -89,7 +91,12 @@ $install = 'composer require maatify/php-i18n:' . $target . '@RC';
 $resolutionCondition = 'resolves once `' . $target . '` is published on Packagist.';
 foreach (['README.md', 'docs/guides/USAGE_GUIDE.md'] as $path) {
     preg_match_all('~^[ \t]*composer require[^\r\n]*\bmaatify/php-i18n[^\r\n]*$~m', $documents[$path], $commands);
-    if ($commands[0] !== [$install]
+    // Count command examples in Markdown prose and block prefixes as well as raw shell lines.
+    $installExamples = preg_match_all(
+        '~(?<![\w.-])composer\h+require\h+(?=[^\r\n`]*\bmaatify/php-i18n(?![\w.-]))~i',
+        $documents[$path],
+    );
+    if ($commands[0] !== [$install] || $installExamples !== 1
         || str_contains($documents[$path], $resolutionCondition) === $published) {
         $errors[] = $path . ': require one exact I18n-only RC install command and matching availability language';
     }

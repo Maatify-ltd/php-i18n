@@ -60,9 +60,16 @@ expect_failure() {
 
 cp -R "$qualified" "$candidate"
 check qualified
-printf '%s\n' 'composer require maatify/php-i18n:1.0.0-rc.2@RC' >> "$candidate/README.md"
-expect_failure 'one exact I18n-only RC install command' check qualified
-cp "$qualified/README.md" "$candidate/README.md"
+for document in README.md docs/guides/USAGE_GUIDE.md; do
+    for competing_install in \
+        "composer require maatify/php-i18n:$prior@RC" \
+        "Alternatively, run \`composer require maatify/php-i18n:$prior@RC\`." \
+        "> composer require maatify/php-i18n:$prior@RC"; do
+        printf '\n%s\n' "$competing_install" >> "$candidate/$document"
+        expect_failure "$document: require one exact I18n-only RC install command" check qualified
+        cp "$qualified/$document" "$candidate/$document"
+    done
+done
 printf '\n## [%s] - 2026-01-01\n' "$target" >> "$candidate/CHANGELOG.md"
 expect_failure 'require one exact RC.3 entry' check qualified
 cp "$qualified/CHANGELOG.md" "$candidate/CHANGELOG.md"
@@ -70,6 +77,9 @@ printf '\nRelease Candidate [`%s`](%s%s) is available on Packagist.\n' "$target"
 expect_failure 'SECURITY.md: keep exact artifact identity' check qualified
 cp "$qualified/SECURITY.md" "$candidate/SECURITY.md"
 printf '\nI18n 1.0.0 is a supported Stable release.\n' >> "$candidate/SECURITY.md"
+expect_failure 'SECURITY.md: keep exact artifact identity' check qualified
+cp "$qualified/SECURITY.md" "$candidate/SECURITY.md"
+printf '\nStable support is now available.\n' >> "$candidate/SECURITY.md"
 expect_failure 'SECURITY.md: keep exact artifact identity' check qualified
 
 live_state="Release Candidate [\`$target\`]($packagist$target) is available on Packagist. I18n has no Published Stable release or Stable support line."
@@ -83,6 +93,8 @@ sed "s/^## \[1\.0\.0-rc\.3\]$/## [$target] - 2026-01-01/" "$qualified/CHANGELOG.
 printf '[%s]: %s%s\n' "$target" "$github" "$target" >> "$candidate/CHANGELOG.md"
 check checkout
 expect_failure 'require one exact RC.3 entry' check qualified
+printf '\nStable support is now available.\n' >> "$candidate/SECURITY.md"
+expect_failure 'SECURITY.md: show current availability' check checkout
 
 # Exercise PAV's real orchestration against a test-owned release, using network
 # and Composer stand-ins only. The case does not need any repository release tag.
