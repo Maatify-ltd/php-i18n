@@ -54,8 +54,25 @@ final class LanguageCodeTest extends TestCase
             'empty' => [''],
             'whitespace only' => ['   '],
             'NUL only' => ["\0"],
+            'NUL and Unicode whitespace' => ["\0 \t\u{00A0}"],
+            'invalid UTF-8' => ["\xFF"],
             'too long' => [str_repeat('a', 17)],
         ];
+    }
+
+    public function testInvalidCodeDiagnosticMatchesTheTechnicalRules(): void
+    {
+        try {
+            LanguageCode::fromNullable("\xFF");
+            self::fail('Expected invalid UTF-8 to be rejected.');
+        } catch (InvalidLanguageCodeException $failure) {
+            self::assertSame('LANGUAGE_CODE_INVALID', $failure->getErrorCode()->getValue());
+            self::assertSame(
+                'Invalid language code (length=1): must be valid UTF-8 with at most 16 characters'
+                . ' and at least one character other than Unicode whitespace or NUL.',
+                $failure->getMessage(),
+            );
+        }
     }
 
     #[DataProvider('invalidCodes')]

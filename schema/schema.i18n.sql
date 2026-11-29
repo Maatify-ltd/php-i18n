@@ -242,7 +242,8 @@ CREATE TABLE maa_i18n_keys (
  * - language_code NULL  = exact unlocalized scope
  * - language_code 'ar'  = exact 'ar' scope
  * - No fallback / default / wildcard semantics
- * - Non-NULL code: not empty, not whitespace-only, <= 16 chars
+ * - Non-NULL code: valid UTF-8, <= 16 characters, with at least one
+ *   character other than Unicode whitespace or NUL
  * - Code is stored as-is (NO PAD binary collation);
  *   no normalization
  * - Only FK is the internal key_id -> maa_i18n_keys. NO FK to any

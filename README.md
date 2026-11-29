@@ -122,7 +122,7 @@ An overview only. The complete inventory (signatures, DTO fields, exceptions, so
 - **Domain visibility:** deactivating a scope or domain leaves stored keys and translations intact. Domain reads return an empty result when they see the inactive scope or domain. A single-key exact read can still return a stored translation.
 - **Empty is a value:** the empty string is an authoritative translation, not a miss.
 - **Type is opaque metadata:** any valid non-null string is an exact consumer-defined token. The Package defines no type vocabulary and does not assign behavior, render or sanitize values.
-- **Codes are not normalized:** `'ar'` and `'AR'` are different; a code must be 1-16 characters and not whitespace-only. Whether a code is a real language is Host policy.
+- **Codes are not normalized:** `'ar'` and `'AR'` are different; non-null codes must satisfy the [technical language-code rules](I18N_PACKAGE_REFERENCE.md#4-language-code-contract). Whether a code is a real language is Host policy.
 - **Derived state:** summary tables are maintained inside the write transaction; `I18nStatsRebuilder::fullRebuild()` repairs drift.
 - **No caching, no key deletion, no fallback.**
 

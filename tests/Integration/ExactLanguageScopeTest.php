@@ -140,22 +140,43 @@ final class ExactLanguageScopeTest extends MysqlIntegrationTestCase
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM maa_i18n_translations'));
     }
 
-    public function testFreshStorageRejectsNullByteOnlyLanguageCodes(): void
+    public function testFreshStorageRejectsLanguageCodesContainingOnlyNullBytesAndWhitespace(): void
     {
         $keyId = $this->createKey('ct', 'home', 'title');
-        foreach ([
-            'INSERT INTO maa_i18n_translations (key_id, language_code, value)
-             VALUES (' . $keyId . ", CONVERT(CHAR(0) USING utf8mb4), 'value')",
-            "INSERT INTO maa_i18n_domain_language_summary (scope, domain, language_code)
-             VALUES ('ct', 'home', CONVERT(CHAR(0) USING utf8mb4))",
-        ] as $sql) {
-            try {
-                $this->pdo()->exec($sql);
-                self::fail('Expected the exact-language storage constraint to reject a NUL-only code.');
-            } catch (\PDOException $failure) {
-                self::assertSame(3819, $failure->errorInfo[1] ?? null);
+        $translations = $this->pdo()->prepare(
+            "INSERT INTO maa_i18n_translations (key_id, language_code, value) VALUES (?, ?, 'value')",
+        );
+        $summary = $this->pdo()->prepare(
+            "INSERT INTO maa_i18n_domain_language_summary (scope, domain, language_code) VALUES ('ct', 'home', ?)",
+        );
+        self::assertNotFalse($translations);
+        self::assertNotFalse($summary);
+        foreach (["\0", "\0 \t\u{00A0}"] as $code) {
+            foreach ([[$translations, [$keyId, $code]], [$summary, [$code]]] as [$statement, $params]) {
+                try {
+                    $statement->execute($params);
+                    self::fail('Expected storage to reject a code made only of NUL and whitespace.');
+                } catch (PDOException $failure) {
+                    self::assertSame(3819, $failure->errorInfo[1] ?? null);
+                }
             }
         }
+    }
+
+    public function testEmbeddedNullByteInAnAcceptedCodeIsStoredExactly(): void
+    {
+        $keyId = $this->createKey('ct', 'home', 'title');
+        $id = $this->upsert("a\0r", $keyId, 'Embedded NUL', null);
+        $this->upsert('ar', $keyId, 'Plain', null);
+
+        $statement = $this->pdo()->prepare(
+            'SELECT HEX(language_code), HEX(language_code_identity) FROM maa_i18n_translations WHERE id = ?',
+        );
+        self::assertNotFalse($statement);
+        $statement->execute([$id]);
+        self::assertSame(['610072', '610072'], $statement->fetch(PDO::FETCH_NUM));
+        self::assertSame('Embedded NUL', $this->reader->getValue("a\0r", 'ct', 'home', 'title'));
+        self::assertSame('Plain', $this->reader->getValue('ar', 'ct', 'home', 'title'));
     }
 
     public function testWriteForAnUnknownKeyStillFailsHard(): void
