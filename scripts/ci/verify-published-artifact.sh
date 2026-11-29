@@ -36,12 +36,20 @@ mkdir "$work/expected" "$work/consumer" "$work/home" "$work/composer-home" "$wor
 git -C "$root" archive --format=tar "$reference" > "$work/expected.tar"
 tar -xf "$work/expected.tar" -C "$work/expected"
 curl -qfsS "https://repo.packagist.org/p2/$package.json" > "$work/registry.json"
-jq -e --arg package "$package" --arg tag "$tag" --arg ref "$reference" '
-  .packages[$package][] | select(.name == $package and .version == $tag)
+if ! jq -es --arg package "$package" --arg tag "$tag" --arg ref "$reference" '
+  select(length == 1)
+  | .[0].packages[$package]
+  | select(type == "array")
+  | map(select(.version == $tag or .version == ($tag | ltrimstr("v"))))
+  | select(length == 1)
+  | .[0] | select(.name == $package and .version == $tag)
   | select(.source.reference == $ref and .dist.reference == $ref)
   | select((.dist.type | type == "string" and length > 0) and (.dist.url | type == "string" and length > 0))
   | {name, version, source, dist}
-' "$work/registry.json" > "$work/resolved-release.json"
+' "$work/registry.json" > "$work/resolved-release.json"; then
+    printf '[published-artifact] Expected one exact Packagist release record with the qualified source and dist references\n' >&2
+    exit 1
+fi
 
 isolated_composer() {
     env -i "PATH=$PATH" "HOME=$work/home" "COMPOSER_HOME=$work/composer-home" \
@@ -51,6 +59,26 @@ isolated_composer() {
 cd "$work/consumer"
 printf '%s\n' '{"minimum-stability":"stable","prefer-stable":true}' > composer.json
 isolated_composer --version
+# Retain only release-relevant settings with values from the isolated root.
+if ! isolated_composer config --list --source | awk '
+  /^\[preferred-install\] (auto|source|dist) \(default\)$/ { preference = $0; preferences++ }
+  /^\[repositories\.packagist\.org\.type\] composer \(default\)$/ { repo_type = $0; types++ }
+  /^\[repositories\.packagist\.org\.url\] https:\/\/repo\.packagist\.org \(default\)$/ { repo_url = $0; urls++ }
+  END {
+    if (preferences != 1 || types != 1 || urls != 1) exit 1
+    print preference
+    print repo_type
+    print repo_url
+  }
+'; then
+    printf '[published-artifact] Unable to record isolated Composer configuration\n' >&2
+    exit 1
+fi
+printf '[published-artifact] Composer root settings: '
+jq -c '{ "minimum-stability": ."minimum-stability", "prefer-stable": ."prefer-stable" }' composer.json
+install_preference='--prefer-install=dist'
+printf '[published-artifact] Effective install override: %s\n' "$install_preference"
+
 requirements=("$package:${tag#v}@RC")
 constraint="$(jq -er '.require["maatify/php-persistence"] // ""' "$work/expected/composer.json")"
 persistence_version=""
@@ -70,11 +98,16 @@ case "$constraint" in
 esac
 
 printf '[published-artifact] exact requirements: %s\n' "${requirements[*]}"
-isolated_composer require "${requirements[@]}" --prefer-install=dist --no-interaction \
+isolated_composer require "${requirements[@]}" "$install_preference" --no-interaction \
     > "$work/composer-install.log" 2>&1 || { cat "$work/composer-install.log" >&2; exit 1; }
 
-if ! jq -e --arg package "$package" --arg tag "$tag" --slurpfile registry "$work/resolved-release.json" '
-  .packages[] | select(.name == $package and .version == $tag)
+if ! jq -es --arg package "$package" --arg tag "$tag" --slurpfile registry "$work/resolved-release.json" '
+  select(length == 1)
+  | .[0].packages
+  | select(type == "array")
+  | map(select(.name == $package))
+  | select(length == 1)
+  | .[0] | select(.version == $tag)
   | select(."installation-source" == "dist" and ."install-path" == "../maatify/php-i18n")
   | select(.source == $registry[0].source and .dist == $registry[0].dist)
   | {name, version, "installation-source", "install-path", source, dist}
@@ -84,14 +117,18 @@ if ! jq -e --arg package "$package" --arg tag "$tag" --slurpfile registry "$work
 fi
 
 if [[ -n "$constraint" ]]; then
-    jq -e --arg expected "$persistence_version" '
-      .packages[] | select(.name == "maatify/php-persistence")
+    if ! jq -e --arg expected "$persistence_version" '
+      .packages | map(select(.name == "maatify/php-persistence"))
+      | select(length == 1) | .[0]
       | select(
           if $expected == "" then .version | test("^v?1\\.[0-9]+\\.[0-9]+$")
           else (.version | ltrimstr("v")) == $expected end
         )
       | {name, version, "installation-source", source, dist}
-    ' vendor/composer/installed.json
+    ' vendor/composer/installed.json; then
+        printf '[published-artifact] Expected one installed eligible Persistence record\n' >&2
+        exit 1
+    fi
 fi
 
 installed="$work/consumer/vendor/maatify/php-i18n"

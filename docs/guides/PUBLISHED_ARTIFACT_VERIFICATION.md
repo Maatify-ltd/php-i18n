@@ -10,7 +10,9 @@ bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.2 2b449274e4017ea3a1be98f
 
 For RC.3, run the same command with `v1.0.0-rc.3` and the independently recorded qualified SHA after publication. The clean consumer requests I18n with `@RC` and resolves Persistence within the Stable `^1.0` dependency range. The only special case is the earlier release that records an exact Persistence RC constraint.
 
-The verifier checks the tag and Packagist source/dist metadata, installs through a clean temporary Composer root with `minimum-stability: stable`, and verifies the actual installation mode, resolved dependency, required files, and complete bytes against the qualified Git archive. It also checks production autoload and reports cleanup. Retain the command output with the qualified SHA. The working directory and local Composer state are removed on exit.
+The verifier requires one Packagist record for the exact target and checks its source and dist references against the qualified Git SHA. It installs through a clean temporary Composer root with `minimum-stability: stable` and verifies one installed I18n record, its actual dist mode, and the resolved Persistence version. It checks the required files and compares the complete installed contents with the qualified Git archive. It also checks production autoload and reports cleanup.
+
+Retain the command output with the qualified SHA. It records the Composer version, approved repository settings, isolated root stability settings, the effective `--prefer-install=dist` override, and the observed installation mode. Composer authentication settings are omitted from the configuration record. The working directory and local Composer state are removed on exit.
 
 Review the extracted qualified archive for README and installation identity, CHANGELOG history, SECURITY lifecycle, and consumer navigation. Byte comparison establishes that this presentation is delivered. Record its semantic review alongside the verifier result. Independently retain consumer-harness evidence for runtime behavior and confirm current exact-version availability before updating live documentation.
 
