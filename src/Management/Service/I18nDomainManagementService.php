@@ -145,8 +145,10 @@ final readonly class I18nDomainManagementService
 
     /**
      * Move to a display position (clamped by maatify/php-persistence).
+     * A non-positive id or position raises I18nInvalidArgumentException before repository access.
      *
      * @throws DomainNotFoundException
+     * @throws I18nInvalidArgumentException when id or position is not positive
      * @throws \Maatify\I18n\Exception\I18nStorageException when Ordering reports an execution or settlement failure,
      *         or the existing target did not move
      * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException when the repository's
@@ -155,6 +157,14 @@ final readonly class I18nDomainManagementService
      */
     public function moveToPosition(int $id, int $position): void
     {
+        if ($id <= 0) {
+            throw I18nInvalidArgumentException::notPositive('id');
+        }
+
+        if ($position <= 0) {
+            throw I18nInvalidArgumentException::notPositive('position');
+        }
+
         if (!$this->repository->moveToPosition($id, $position)) {
             throw new DomainNotFoundException((string) $id);
         }

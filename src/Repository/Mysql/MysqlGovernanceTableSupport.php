@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\I18n\Repository\Mysql;
 
 use LogicException;
+use Maatify\I18n\Exception\I18nInvalidArgumentException;
 use Maatify\I18n\Exception\I18nStorageException;
 use Maatify\I18n\Enum\LockModeEnum;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
@@ -149,6 +150,7 @@ final readonly class MysqlGovernanceTableSupport
      * The transaction owner decides how to resolve the transaction and connection.
      *
      * @return bool false only when the target is missing
+     * @throws I18nInvalidArgumentException if id or position is not positive, before any SQL
      * @throws I18nStorageException if Ordering reports an execution or transaction-control failure, the follow-up
      *                              read fails without throwing, or the existing target did not move
      * @throws TransactionExecutionException if the outer runner cannot start or commit its own transaction
@@ -156,6 +158,14 @@ final readonly class MysqlGovernanceTableSupport
      */
     public function moveToPosition(int $id, int $position): bool
     {
+        if ($id <= 0) {
+            throw I18nInvalidArgumentException::notPositive('id');
+        }
+
+        if ($position <= 0) {
+            throw I18nInvalidArgumentException::notPositive('position');
+        }
+
         $pdo = $this->gateway->pdo();
 
         return (new PdoTransactionRunner($pdo))->run(function () use ($pdo, $id, $position): bool {

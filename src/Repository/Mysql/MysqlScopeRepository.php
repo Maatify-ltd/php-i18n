@@ -218,6 +218,7 @@ final readonly class MysqlScopeRepository implements ScopeRepositoryInterface
      * Delegate the move to maatify/php-persistence.
      *
      * @return bool false only when the scope row is missing
+     * @throws \Maatify\I18n\Exception\I18nInvalidArgumentException if id or position is not positive, before any SQL
      * @throws \Maatify\I18n\Exception\I18nStorageException if Ordering reports an execution or control failure,
      *         the follow-up read fails without throwing, or the existing target did not move
      * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException

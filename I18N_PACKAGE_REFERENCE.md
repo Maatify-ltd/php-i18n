@@ -148,7 +148,7 @@ All constructors take a `TransactionRunnerInterface` first. Fail-hard.
 | `I18nScopeDomainManagementService(tx, ScopeRepositoryInterface, DomainRepositoryInterface, DomainScopeRepositoryInterface)` | `assign(string $scopeCode, string $domainCode): void`, `unassign(string $scopeCode, string $domainCode): void` |
 
 - `create` returns the new id and appends the display position (a position is never an input).
-- Direct raw IDs accepted by these services (`setActive` and `changeCode`) must be positive; otherwise `I18nInvalidArgumentException` is thrown before repository access.
+- Direct raw IDs accepted by these services (`setActive`, `changeCode` and `moveToPosition`) and the `moveToPosition` position must be positive; otherwise `I18nInvalidArgumentException` is thrown before repository access.
 - `changeCode` throws `I18nInvalidArgumentException` for a non-positive id, an empty new code or one longer than 32 (scope) or 64 (domain) characters; `ScopeInUseException` / `DomainInUseException` when the current code is used by an assignment or a key; `ScopeAlreadyExistsException` / `DomainAlreadyExistsException` when the new code is taken; `ScopeNotFoundException` / `DomainNotFoundException` for an unknown positive id.
 - `moveToPosition` is delegated to `maatify/php-persistence` ordering (positions are clamped); an unknown id throws `ScopeNotFoundException` / `DomainNotFoundException`.
 - `assign` / `unassign` throw `ScopeNotFoundException`, `DomainNotFoundException`, and respectively `DomainScopeAlreadyAssignedException` / `DomainScopeNotAssignedException`.
@@ -298,7 +298,7 @@ Command-repository mutation return contracts follow this matrix:
 |---|---|---|
 | Scope/domain/key `create` | `int` | generated row ID |
 | Scope/domain `updateMetadata`, `setActive`; key `updateDescription` | `bool` | true when a stored value changes, false when the row is unchanged or missing, with either PDO found-rows mode |
-| Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a zero-row move on an existing target, a Persistence Ordering execution failure, or a Persistence transaction-control failure from the move raises `I18nStorageException`; thrown PDO errors propagate unchanged |
+| Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a non-positive id or position raises `I18nInvalidArgumentException` before any SQL; a zero-row move on an existing target, a Persistence Ordering execution failure, or a Persistence transaction-control failure from the move raises `I18nStorageException`; thrown PDO errors propagate unchanged |
 | `DomainScopeRepositoryInterface::unassign` | `bool` | whether the exact mapping row was deleted |
 | `TranslationRepositoryInterface::deleteByLanguageAndKey` | `bool` | whether the exact translation row was deleted |
 
