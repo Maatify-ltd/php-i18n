@@ -149,7 +149,7 @@ pav "$reference" > "$work/verified.log"
 grep -Fq 'cleanup=pass exit=0' "$work/verified.log"
 expect_failure 'tag does not identify the recorded qualified SHA' pav 0123456789012345678901234567890123456789
 touch "$work/source-mode"
-expect_failure 'cleanup=pass exit=' pav "$reference"
+expect_failure 'Installed I18n does not match the exact Packagist dist and reference' pav "$reference"
 rm "$work/source-mode"
 touch "$work/changed-content"
 expect_failure 'README.md' pav "$reference"

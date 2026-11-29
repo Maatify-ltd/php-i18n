@@ -1,6 +1,6 @@
 # Release Artifact Verification
 
-From a Git checkout with PHP, Composer, and tar available, select the exact commit prepared for `1.0.0-rc.3` and run:
+From a Git checkout with PHP, Composer, tar, diff, and jq available, select the exact commit prepared for `1.0.0-rc.3` and run:
 
 ```bash
 bash scripts/ci/verify-release-artifact.sh <candidate-sha>
