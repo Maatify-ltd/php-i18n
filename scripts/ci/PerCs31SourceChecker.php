@@ -135,13 +135,21 @@ final class PerCs31SourceChecker
     }
 
     /**
+     * Check spacing and require the right operand on the operator's line.
+     * A pipe whose left operand ends on an earlier line must be the first
+     * non-whitespace token on its line, indented four spaces beyond the
+     * reference line's leading spaces.
+     *
      * @param list<array{int, string, int}|string> $tokens
-     * @param list<int> $tokenLines
-     * @param list<int> $tokenEndLines
-     * @param list<string> $lines
+     * @param list<int> $tokenLines One-based start line by token index.
+     * @param list<int> $tokenEndLines One-based end line by token index, including newlines within the token.
+     * @param list<string> $lines Source text indexed by line number minus one.
      * @param array<int, true> $caseColons
      * @param array<int, true> $wrappedArrows
-     * @return list<string>
+     * @param int $operator Zero-based index of the pipe token.
+     * @param int $column Zero-based byte offset of the pipe within its line.
+     * @param int|null $forBaseLine One-based for-header line for a top-level pipe, overriding the inferred reference.
+     * @return list<string> Diagnostics for this operator, empty when it complies.
      */
     private static function checkPipe(
         array $tokens,
@@ -265,14 +273,19 @@ final class PerCs31SourceChecker
     }
 
     /**
-     * Find the first token in the current statement or list item, skipping
-     * balanced groups within the left operand and earlier pipe stages.
+     * Find the one-based indentation reference for a split pipe by scanning
+     * backward across earlier stages and balanced groups in the left operand.
+     * At the outer depth, statement and list-item boundaries end the scan.
+     * An enclosing control-condition parenthesis uses its keyword's line.
+     * Source indentation can also distinguish a preceding block from a
+     * braced expression in the same chain.
      *
      * @param list<array{int, string, int}|string> $tokens
-     * @param list<int> $tokenLines
-     * @param list<string> $lines
-     * @param array<int, true> $caseColons
-     * @param array<int, true> $wrappedArrows
+     * @param list<int> $tokenLines One-based start line by token index.
+     * @param list<string> $lines Source text indexed by line number minus one.
+     * @param array<int, true> $caseColons Switch-label colon indices that end the scan at the outer depth.
+     * @param array<int, true> $wrappedArrows Wrapped fn arrow indices that keep the chain in the same context.
+     *                                      Other double arrows end the scan at the outer depth.
      */
     private static function pipeBaseLine(
         array $tokens,
