@@ -5,7 +5,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-package-building`
-- **Standard Version:** `5.0.0`
+- **Standard Version:** `7.0.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This Standard defines the architecture and runtime contract for reusable Maatify Composer packages.
@@ -29,7 +29,7 @@ New Packages and applicable Base Artifacts MUST follow the PHP support, Composer
 
 ### Persistence Conditional Applicability
 
-PDO, SQL, SQL schema and migrations, shared PDO Ordering/Pagination, and PDO hydration rules apply only when the Package owns SQL persistence or SQL database behavior. General transaction ownership, concurrency and persistence verification rules apply to the behavior and backend the Package actually owns, including non-SQL backends under the next section.
+PDO, SQL, SQL schema and migrations, shared PDO persistence utilities, and PDO hydration rules apply only when the Package owns SQL persistence or SQL database behavior. General transaction ownership, concurrency and persistence verification rules apply to the behavior and backend the Package actually owns, including non-SQL backends under the next section.
 
 A package without persistence or database behavior is not required to use PDO, provide `schema/`, define migrations, or implement database-specific architecture or tests. When a package does own persistence or database behavior, all applicable persistence requirements in this Standard remain mandatory. For SQL persistence, these requirements include direct PDO usage, no ORM, and no external query builder. Small internal SQL fragment builders are allowed only for repeated package-local query logic.
 
@@ -70,12 +70,12 @@ To maintain standalone Composer package boundaries and a framework-agnostic arch
 - **Clock/Date-Time:** A package that requires a clock abstraction MUST depend on `maatify/shared-common` and consume `ClockInterface`, available from `v1.0.0`. `SystemClock` is a production implementation available from `v1.0.0`, but it is not mandatory for every consumer. No shared Frozen/Test Clock is claimed by this Standard.
   Repository: https://github.com/Maatify/SharedCommon
 
-- **Persistence Utilities:** Packages that require reusable PDO row-position/display-order management or pagination capabilities MUST use the eligible public API of `maatify/php-persistence` under Section 11.
+- **Persistence Utilities:** Packages that require a reusable PDO capability covered by Section 11 MUST use the eligible public API of `maatify/php-persistence` when it satisfies the operation’s documented requirements.
   Repository: https://github.com/Maatify-ltd/php-persistence
 
 **Rule:** Packages MUST NOT define package-local duplicates of a capability available through an eligible public API in a Maatify shared package. Section 11 defines the release eligibility and non-duplication rules for the shared PDO capabilities.
 
-A stable dependency constraint MUST start at the first compatible stable release that exposes every shared API the Package uses. Section 11 defines the temporary RC trial exception for Persistence. Proposed architecture documents, unreleased branches, commits, and implementation contracts are not consumable public APIs and MUST NOT be copied into consumer packages.
+A stable dependency constraint MUST start at the first compatible stable release that exposes every shared API the Package uses. Section 11 defines the approved Stable Major 1 line, publication gate, and compatibility range for Persistence. Proposed architecture documents, unreleased branches, commits, and implementation contracts are not consumable public APIs and MUST NOT be copied into consumer packages.
 
 The [Composer Package Standard](COMPOSER_PACKAGE_STANDARD.md) owns dependency declarations and constraints, including the eligibility and disclosure rules in §15.4 for an independently optional runtime prerequisite. Optional declaration does not waive shared API or release eligibility requirements.
 
@@ -344,6 +344,8 @@ Do not create root `Admin/` or `Customer/` taxonomies merely for actor labels. I
 
 The canonical structure remains mandatory. Standards Adoption or a Standards Upgrade MUST NOT, by itself, force a compatibility-breaking release solely to normalize source topology. A topology change is governed by the following deterministic decision model.
 
+This model owns source-topology deferral only. It does not define how a Published Public/Consumer Contract is classified, replaced, deprecated, or retired; that lifecycle is owned by `std-public-contract-evolution` when that Standard applies to the Scope, and a Deferred Structural Obligation is not a synonym for any Deprecation.
+
 #### New or Pre-Stable Packages
 
 A new or unpublished Package, and a Package that has not yet reached its first Stable release, MUST remediate a non-compliant `src/` topology before that first Stable release. A Package MUST NOT enter its first Stable release with a knowingly non-compliant source topology when no previously published compatibility contract requires that layout. No legacy compatibility exception may be created from a structure that has not yet been published.
@@ -525,9 +527,19 @@ This MySQL/MariaDB example assumes the operation and schema establish that a dup
 }
 ```
 
+### Shared Transaction Integration
+
+When a required transaction capability meets Section 11’s eligibility conditions, delegate transaction control to the selected shared API. The Package supplies the domain work. In this example the Host injects an eligible `TransactionRunnerInterface` and wires it to the same PDO connection used by the repository. The operation uses a runner whose documented ownership and joining behavior meet its contract.
+
+```php
+return $this->transactionRunner->run(
+    fn () => $this->repository->apply($command),
+);
+```
+
 ### Transaction Pattern
 
-The example owns the transaction it starts. Use this pattern at the documented transaction boundary. Check the transaction-control return values even when a driver can also throw. The package-defined exception factories below illustrate how to report a start or commit failure signalled by `false`.
+This direct PDO example is for an independently permitted transaction boundary outside Section 11’s required delegation. The caller owns the transaction it starts. Check the transaction-control return values even when a driver can also throw. The package-defined exception factories below illustrate how to report a start or commit failure signalled by `false`.
 
 ```php
 if ($this->pdo->beginTransaction() === false) {
@@ -679,6 +691,8 @@ A Service MAY convert a Repository `false` result to a not-found exception only 
 
 The implementation's evidence of absence MUST remain valid within the operation's documented concurrency and transaction boundary. An unprotected existence precheck followed by a separate write is not sufficient proof of the write outcome. This Standard does not prescribe a universal SQL algorithm, connection option such as `ATTR_FOUND_ROWS`, or new public result type.
 
+When an operation reports whether an UPDATE matched an existing target, apply Section 11’s matched-mutation integration rule where eligible. Keep changed-state, conditional-update, and missing-target outcomes distinct.
+
 ### `findById` Pattern
 
 Return `null` only after a successful query establishes that no row was found. This example assumes the injected connection uses `PDO::ERRMODE_EXCEPTION`. If the package supports a PDO mode that reports errors through return values, it MUST distinguish failed preparation, execution, or fetch from a successful query with no matching row under Section 7. Keep the documented connection configuration and error contract at the integration boundary.
@@ -727,9 +741,11 @@ return ['isActive' => $isActive === 1 || $isActive === '1', 'displayOrder' => $o
 
 ---
 
-## 11. Shared Ordering and Pagination Utilities
+<a name="11-shared-ordering-and-pagination-utilities"></a>
 
-This section governs how standalone Maatify packages consume shared PDO ordering and pagination capabilities. It is a dependency and integration policy, not an implementation blueprint.
+## 11. Shared PDO Persistence Utilities
+
+This section governs shared PDO capabilities used by Packages and extractable Base Module Artifact Roots within Section 1. It covers row-position Ordering, Pagination, reusable Transaction and Savepoint control, and matched UPDATE semantics. The Package decides which capabilities its domain needs. A capability is eligible for an operation when its published public contract satisfies the required behavior and guarantees under the selected release’s documented backend, schema, connection, and ownership conditions. The dependency and non-duplication requirements apply at the consumer boundary. The shared library owns the implementation of its own published capabilities.
 
 The authoritative owner is:
 
@@ -740,13 +756,13 @@ Repository: https://github.com/Maatify-ltd/php-persistence
 
 ### Domain Query and Pagination Ownership
 
-The Package owns its domain query semantics, including searchable fields, filters, matching and escaping behavior, count semantics, and the public result contract. `maatify/php-persistence` owns only the reusable pagination and ordering mechanics exposed by the eligible published public API defined below.
+The Package owns its domain query semantics, including searchable fields, filters, matching and escaping behavior, count semantics, and the public result contract. The shared library owns the reusable pagination and ordering mechanics exposed by its eligible published public API.
 
 Management list/search collections that do not have a clearly bounded small maximum MUST provide pagination from the start. A Host MUST NOT load an unbounded result set and paginate it after retrieval. The Package owns the alignment of count and data queries and the meaning of each page; shared mechanics remain delegated to the eligible published `maatify/php-persistence` API.
 
 ### Non-Duplication Rule
 
-A consumer package MUST NOT create a local replacement for ordering or pagination behavior provided by `maatify/php-persistence`.
+For a needed capability covered by this section, a consumer package MUST delegate to the eligible published public API and MUST NOT implement an equivalent local engine or mechanism.
 
 Forbidden duplication includes:
 
@@ -756,26 +772,47 @@ Forbidden duplication includes:
 - pagination offset calculation
 - whitelist-based sorting and deterministic tie-breaker behavior
 - canonical pagination result objects and metadata
+- reusable transaction runners, operation-local savepoint control, and protected or verified settlement mechanics
+- reusable matched UPDATE coordination, including target locking and transaction settlement
 - package-local copies of persistence exceptions or public value objects
 
 A consumer package MUST NOT copy Runtime code, tests, internal algorithms, or documentation-only contracts from `maatify/php-persistence`.
 
 ### Capability Availability and Composer Dependency
 
-Stable releases of consuming packages MUST use a published stable release of `maatify/php-persistence` that contains the required capability.
+The approved shared consumption line for `maatify/php-persistence` is Stable Major 1, from `1.0.0` inclusive to `2.0.0` exclusive. Every applicable dependency range MUST stay within this line. Section 11 applies to packages that need the shared capabilities defined above. A package outside that applicability has no Persistence dependency obligation under this section.
 
-The consumer MUST:
+#### Publication and RC Transition
 
-- declare `maatify/php-persistence` directly under the Composer Package Standard, including §15.4 if it qualifies as an optional prerequisite for an independently selectable implementation
-- when declaring a stable version constraint, set its floor at the first compatible stable version that contains the needed capability. For an eligible optional prerequisite omitted from `require`, document the supported versions under Composer Package Standard §15.4
-- confirm availability from the package reference and release metadata for the selected published version
-- avoid depending on an unreleased branch, commit, proposed contract, or target version as though it were an available Runtime API
+`1.0.0` is the published first Stable release and the central floor. For the selected release, verify that the exact package identity and version are externally resolvable and installable through an approved Composer source, that the release and Composer metadata identify the same source revision, and that the Package Reference at that revision documents the required capability. Apply the Publication State definition in [Library Presentation Standard §14](LIBRARY_PRESENTATION_STANDARD.md#14-first-stable-release-lifecycle-and-security-presentation-states). An unreleased branch, commit, proposed contract, tag alone, or target version does not qualify as an available runtime API.
 
-**Temporary trial exception:** While `maatify/php-persistence` has no published stable release, a trial MAY use its latest published release candidate by SemVer precedence. Verify that the release tag and published Composer metadata identify the same version and source revision, and confirm the needed capability in that revision's package reference. The trial's Composer constraint MUST match only the selected RC and pass `composer validate --strict`. Verify with Composer's constraint semantics that the published RC matches and that its `-dev` variant and neighboring versions are rejected. Record the resolved version and revision in the trial lock or verification evidence. Keep `minimum-stability: stable` and `prefer-stable: true`, and follow the [Composer Package Standard](./COMPOSER_PACKAGE_STANDARD.md) for pre-release dependency work. The exception ends when a stable release is published. Selecting a stable replacement requires review of the needed capability and integration. This trial exception does not authorize a stable consumer release.
+First Stable publication ended RC trial eligibility under this policy. Reconcile affected consumers to an eligible Stable Major 1 release before adoption, upgrade, or qualification under this policy. Preserve previously authorized trial evidence and existing pins until a separately authorized reconciliation. The [central adoption readiness decision](https://github.com/Maatify-ltd/php-engineering-standards/issues/208) records the disposition of the prior HOLD. Each consumer adoption or upgrade follows its own authorization and exact-pin verification.
 
-**Verified trial pin (2026-11-18).** The verified Composer declaration for the current RC is `"maatify/php-persistence": "1.0.0-rc.2 <=1.0.0-rc.2"`. Composer interprets the first term as equality. The matching upper bound makes the compound constraint pass strict validation while equality limits the match to RC.2. An inclusive `>=1.0.0-rc.2` lower bound normalizes to a bound that admits `1.0.0-RC2-dev`. A trial pinned to `1.0.0-rc.1` MUST update its constraint and resolve the eligible RC before it can qualify under this exception. The [published release tag](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0-rc.2) and [Packagist Composer metadata](https://repo.packagist.org/p2/maatify/php-persistence.json) identify source revision `71dc61548e48fd053376db69149a00bc87069b70`. Confirm the needed Ordering or Pagination capability in the [package reference at that revision](https://github.com/Maatify-ltd/php-persistence/blob/71dc61548e48fd053376db69149a00bc87069b70/PHP_PERSISTENCE_PACKAGE_REFERENCE.md). Apply the same verification when a newer RC is published.
+#### Dependency Declaration and Compatibility Range
 
-A proposed or documentation-only API does not qualify until it is published in an eligible release.
+Under the [Composer Package Standard](COMPOSER_PACKAGE_STANDARD.md) §15, Persistence is a direct `require` when any mandatory runtime path depends on it. If an independently selectable implementation qualifies under §15.4, keep the optional declaration in `suggest` and disclose the supported range in the Package Reference and Composer suggestion. Selection of that capability requires the same published Stable Major 1 line and the documented capability-unavailable failure when the prerequisite is absent, as specified by §15.4.
+
+A consumer MUST set the lower bound of its declared or disclosed compatibility range at the lowest verified compatible Stable release that provides all required public APIs, behavior, guarantees, and fixes. Declare a caret range from that floor up to the end of Major 1. Use `"maatify/php-persistence": "^1.0"` when the contract is supported from `1.0.0`. For hypothetical later capabilities, `^1.2` has a floor of `1.2.0` and `^1.2.3` has a floor of `1.2.3`, for example when a correctness fix first appears there. Support claims MUST match the verified floor. A newer development or verification resolution alone does not justify raising it.
+
+The lower bound defines the first supported version. A consumer MAY resolve and use any published Stable release within its eligible range, subject to the approved Major line, verified compatibility, the platform and dependency graph, and applicable quality and security gates. For example, a consumer with `^1.0` may use a compatible Stable `1.9.0` while keeping `1.0.0` as its floor.
+
+An exact pin, patch-only or minor-only range, or internal upper bound requires a proven incompatibility and a temporary, narrowly scoped exception under Composer Package Standard §§17–18. Record the evidence, impact on Composer resolution with other consumers, any required Owner decision, the remediation in the owning package, and the condition for removing the restriction. Any such exception stays within Stable Major 1. Wildcard package constraints and floating refs are forbidden for this dependency.
+
+Apply Composer Package Standard §24 with `minimum-stability: stable` and `prefer-stable: true`. Do not use stability flags, aliases, or branches to force a prerelease. Verify the version Composer actually resolves under the tested root configuration. A caret range alone does not establish Stable resolution in every root.
+
+The declared range describes the consumer's compatibility. Composer selects one release of this package identity per root, subject to all dependency constraints and platform requirements in the graph. Independent projects may resolve different compatible releases. Under [CI Workflow Standard §6](CI_WORKFLOW_STANDARD.md#6-dependency-compatibility), verify the lowest-supported and latest-compatible resolutions and record the actual resolved Persistence version in each. The latest compatible selection depends on the graph and platform. Diagnose an unsupported bound or incompatibility in the contract or package that owns it.
+
+A compatible Persistence Patch or Minor requires no consumer release while the existing range and support claims remain correct. Actual application dependency and lock upgrades follow the application's verification and upgrade plan. Reusable library lock files remain governed by Composer Package Standard §25.
+
+#### Major Preservation and Future Line Changes
+
+Persistence remains the source of truth for its public API and behavior. Preserve published contracts across Major 1 Patch and Minor releases, including compatible additions and staged replacement and deprecation under `std-public-contract-evolution`, central Decisions `DEC-054` and `DEC-056`, and [Library Presentation Standard §14.6](LIBRARY_PRESENTATION_STANDARD.md#146-major-version-preservation).
+
+A different Major, including a dual-Major range such as `^1.0 || ^2.0`, requires a new explicit central architectural decision. Before changing the approved line, establish the architectural need and plan the migration for all affected direct and indirect consumers and their compatibility graphs. Include integration, publication order, verification, and removal of the prior line. Any authorized overlap needs an explicit scope, a deadline or closing condition, and evidence of conflict-free resolution under the existing quality gates. A single Composer root resolves only one version of the shared package. After approval and completion of the transition, the previous line ceases to qualify for architectural consumption. Preserve previously published releases.
+
+Each affected Stable consumer MUST assess its published dependency contract under the existing SemVer and Major Preservation rules. A change that breaks that contract, such as replacing an existing published Major 1 range with an exclusive Major 2 range, requires the consumer's own appropriate Major release. Its Major number follows its own contract. Apply compatibility-preserving evolution where possible. Unaffected consumers and changes proven compatible carry no automatic Major bump. A Host follows SemVer only where it applies to that Host.
+
+First-Stable eligibility, release authorization, and any Owner-authorized exception remain governed by the existing release contracts, including central Decisions `DEC-023`, `DEC-030`, and `DEC-057`.
 
 ### Ordering Integration
 
@@ -827,6 +864,20 @@ The consumer remains responsible for domain-owned concerns:
 
 Adopting the shared paginator MUST NOT silently change an existing endpoint, DTO, or package return shape. A thin consumer-owned adapter MAY preserve an established public contract.
 
+### Transaction and Savepoint Integration
+
+A Package that needs a covered reusable PDO transaction, operation-local savepoint, protected write checkout, or verified apply/discard mechanism MUST use the eligible Transaction API. Choose according to the guarantees required. Joining a caller-owned transaction and undoing one operation through a savepoint are distinct contracts.
+
+The Package or Host owns the domain unit of work, business authorization, orchestration, and its own outer transaction. Preserve the selected API’s transaction and connection ownership and retry boundaries. If an eligible API permits callback replay, the caller MUST account for repeated execution and keep non-idempotent external effects outside the replayable callback.
+
+For a selected API with a settlement contract, consuming code MUST follow that contract on return or exception before further SQL on the connection, connection reuse or handoff, or retry. Assess the transaction outcome and the connection disposition independently. A confirmed commit can coexist with a required discard.
+
+### Matched Mutation Integration
+
+For a domain operation that needs a reusable PDO matched UPDATE and satisfies the published matched-mutation contract, the Package MUST use the eligible shared API. The consumer owns the approved target and writable fields, business predicates and authorization, and its public result contract. The same ownership and settlement rules apply. A matched result can include an unchanged row. Its transaction durability follows the proven transaction outcome, and a missing target may be reported only when established under Section 10.
+
+Keep domain predicates in consumer-owned SQL when the published matched UPDATE contract cannot express them. For example, an UPDATE guarded by an expected version retains that predicate and its conditional outcome in the consumer. It still delegates any independently eligible reusable transaction or savepoint mechanics under this section. Apply the Missing Capability rule if the operation requires reusable mechanics beyond the published contract. Match semantics do not apply to changed-state results or conditional-update conflicts by default.
+
 ### Thin Adapters
 
 A consumer-owned adapter is permitted only when it:
@@ -834,15 +885,15 @@ A consumer-owned adapter is permitted only when it:
 - translates domain inputs into the eligible published `maatify/php-persistence` API
 - delegates the shared operation without reimplementing its algorithms
 - maps the returned result into an already approved consumer contract
-- adds no competing exception hierarchy, pagination engine, or ordering engine
+- preserves the selected API’s ownership, failure, and settlement boundaries and adds no competing implementation
 
 An adapter MUST NOT become a fork of the shared capability.
 
 ### Missing Capability
 
-When a required reusable behavior is absent from the eligible published public API, the default action is to propose and review the capability in `maatify/php-persistence`.
+When the published public API cannot provide required reusable mechanics covered by this section, document the missing behavior or guarantee and the relevant backend, schema, or ownership constraint. Propose and review a reusable capability within the shared package’s scope in `maatify/php-persistence`.
 
-A package-local alternative is forbidden unless an explicit owner-approved architectural decision proves that the behavior is domain-specific and outside the shared package's scope.
+An alternative local implementation of the shared mechanics requires an explicit owner-approved architectural decision establishing that the specific behavior belongs outside the shared package’s scope. Ordinary domain queries and writes, including their business predicates and outcomes, remain consumer-owned and do not require that decision.
 
 Temporary copying of an unpublished persistence contract is not an acceptable workaround.
 
@@ -1184,6 +1235,7 @@ Compliance requires the repository's CI to pass the current Compliance Checklist
 - [ ] Where the artifact is a reusable Package or applicable Base Artifact, the Usage Guide, `examples/`, `llms.txt`, and the required consumer-facing links are present and accurate under `LIBRARY_PRESENTATION_STANDARD.md`.
 - [ ] `{PACKAGE}_PACKAGE_REFERENCE.md` complete — full API, design rules, extension guide
 - [ ] `composer.json` complies with [COMPOSER_PACKAGE_STANDARD.md](COMPOSER_PACKAGE_STANDARD.md).
+- [ ] Where Section 11 applies, the declared or disclosed range starts at the verified compatibility floor, and the actual resolved Persistence versions are recorded and eligible under the Stable Major 1 policy.
 - [ ] The technical consumer workflow and examples meet the requirements in Section 25; their required presentation, navigation, and discoverability follow `LIBRARY_PRESENTATION_STANDARD.md`.
 - [ ] The standalone Package or applicable extractable Base Artifact has the reproducible Consumer Verification Harness required by [TESTING_STANDARD.md](../testing/TESTING_STANDARD.md).
 - [ ] Every public service/repository capability intended for infrastructure substitution has a matching contract (interface). An infrastructure implementation using the optional prerequisite permission follows the eligibility rules in Composer Package Standard §15.4.
@@ -1239,16 +1291,29 @@ The Host owns the meaning and administration of `field_key`, including editor co
 
 ## Version History
 
+### `7.0.0`
+
+- Central upstream `DEC-059` extends required use of eligible shared PDO APIs to Transaction and Savepoint control, protected and verified write orchestration, and matched UPDATE. Previously compliant consumers with an equivalent implementation may need to migrate. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- The Frozen Version Baseline is `6.0.0`, artifact blob `46eb3e49efeac3d8d8ce90fb9e05db7fd1ac3df3` at Adoption Commit `c1dbb2da062a35c45638abf2bcb2ae210140eb5d`. The Project Owner [approved Version Finalization at `7.0.0`](https://github.com/Maatify-ltd/php-engineering-standards/pull/218#issuecomment-7246619653) on 2026-11-29 for reviewed head `0dae4402b0966d2db1438baf9dfa945b5c8085e8`. The version was calculated once from the Frozen Version Baseline using the highest cumulative impact.
+
+### `6.0.0`
+
+- [Issue #213](https://github.com/Maatify-ltd/php-engineering-standards/issues/213) changes the approved Persistence consumption line and replaces RC trial eligibility with a published Stable Major 1 contract. An RC trial compliant under the previous policy cannot qualify as a new trial under this policy, and a previously eligible Stable range can require reconciliation. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Frozen Version Baseline `5.0.0` was established by a completed VALID consumer Upgrade on 2026-11-18, with exact artifact blob `326bfc75603e0a98e0333b8352f1008741608783` at Adoption Commit `1f560795397f24bddcc3d09b982ff93a77f7154e`. The pre-change artifact also includes a clarification of the source-topology deferral boundary after that snapshot. The highest cumulative impact from frozen `5.0.0` is Major. The [Owner finalized the Mutable Candidate at `6.0.0`](https://github.com/Maatify-ltd/php-engineering-standards/pull/214#issuecomment-7132126319) on 2026-11-24.
+
 ### `5.0.0`
 
+- Add a pointer in the Compatibility and Legacy Placement section to `std-public-contract-evolution`, clarifying that Deferred Structural Obligation covers source topology only. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class): no obligation or permission changes; absorbed in the existing Mutable Candidate calculated from the Frozen Version Baseline. No Version Finalization, Freeze, release, or Adoption is claimed.
 - [Issue #198](https://github.com/Maatify-ltd/php-engineering-standards/issues/198) qualifies Frozen Version Baseline `4.0.0`, artifact blob `290907492e48f11cc599d9ff94c567ea504855d2` at Adoption Commit `d3dd98b8d82c8bcdd65614fe4ed80853bdcdcc73`. A consumer completed VALID Adoption on 2026-11-14 with that exact artifact, before PR #197 changed it. The entries under `4.0.0` record the earlier calculation through that frozen snapshot.
 - Section 1 extends general transaction ownership and concurrency rules to applicable non-SQL persistence behavior. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class). A Package with non-SQL workflows that span multiple operations may now need to document and verify those boundaries under Section 25.
 - Section 10 allows `hardDelete()` to express the Package's documented deletion outcome as a `bool`. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor class). The previous `rowCount() > 0` contract satisfies the new rule when the result describes whether a row was deleted. Other documented outcomes are permitted subject to the missing-target rule.
-- Section 11 records the verified `1.0.0-rc.2` trial pin under the existing `DEC-049` release eligibility rules. An earlier pin must be updated to qualify while `1.0.0-rc.2` is the latest published RC. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class).
+- Section 11 records the verified `1.0.0-rc.2` trial pin under the existing `DEC-049` release eligibility rules. An earlier pin had to be updated while `1.0.0-rc.2` was the latest published RC. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class).
 - Clarify Package and Base Artifact relationships, Composer/CI/Testing/Presentation ownership, Management/Consumer placement, and the PHP examples. The changes distinguish failed statements and transactions from successful outcomes. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class).
 - Clarify exact NULL-scope selection and uniqueness, caller-owned schema and transactions, and SQL Ordering applicability. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class).
 - Issue #198 corrects the version metadata and the frozen baseline calculation. `EDITORIAL / NO_CONTRACT_CHANGE` (Patch class). The highest cumulative impact of PR #197 and this correction from Frozen `4.0.0` is Major, yielding Mutable Candidate `5.0.0`.
-- [Issue #200](https://github.com/Maatify-ltd/php-engineering-standards/issues/200) permits Composer constraints that match only the eligible RC and pass the existing strict validation gate. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor class). The eligible release and verification requirements of `DEC-049` remain in force. The cumulative Major calculation from Frozen `4.0.0` yields Mutable Candidate `5.0.0`.
+- [Issue #200](https://github.com/Maatify-ltd/php-engineering-standards/issues/200) permits Composer constraints that match only the eligible RC and pass the existing strict validation gate. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor class). The eligible release and verification requirements of `DEC-049` were retained at that point. The cumulative Major calculation from Frozen `4.0.0` yielded candidate `5.0.0`.
+
+**Verified trial pin (2026-11-18, historical DEC-049 evidence).** The Composer declaration tested in [PR #201](https://github.com/Maatify-ltd/php-engineering-standards/pull/201) was `"maatify/php-persistence": "1.0.0-rc.2 <=1.0.0-rc.2"`. The equality term matched RC.2 and the matching upper bound made the compound constraint pass strict validation. The [release tag](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0-rc.2) and [Composer metadata](https://repo.packagist.org/p2/maatify/php-persistence.json) identified source revision `71dc61548e48fd053376db69149a00bc87069b70`. Its [Package Reference](https://github.com/Maatify-ltd/php-persistence/blob/71dc61548e48fd053376db69149a00bc87069b70/PHP_PERSISTENCE_PACKAGE_REFERENCE.md) recorded the capabilities of that revision.
 
 ### `4.0.0`
 
