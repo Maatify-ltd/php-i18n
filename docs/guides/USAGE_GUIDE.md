@@ -4,11 +4,15 @@ How to integrate `maatify/php-i18n` into an application. This guide presents the
 
 > Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At preparation, Release Candidate [`1.0.0-rc.2`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.2) was available on Packagist. No Published Stable release or Stable support line existed at preparation.
 
-The examples below apply to `1.0.0-rc.3`. The exact command below resolves once `1.0.0-rc.3` is published on Packagist. See [requirements](../../composer.json). The dependency allowance keeps the consumer's `minimum-stability: stable`.
+The examples below apply to `1.0.0-rc.3`. The exact command below resolves once `1.0.0-rc.3` is published on Packagist. See [requirements](../../composer.json). Only I18n requires an RC allowance. Composer resolves the Stable Persistence dependency within `^1.0` with `minimum-stability: stable`.
 
 ```bash
-composer require maatify/php-i18n:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-i18n:1.0.0-rc.3@RC
 ```
+
+If your Composer root directly requires a Persistence RC, remove that root requirement when I18n is the only consumer. If your application calls Persistence directly, update its root constraint to a compatible Stable range and verify the dependency graph.
+
+Applications that used Persistence RC.2 directly should review its [Stable migration notes](https://github.com/Maatify-ltd/php-persistence/blob/v1.0.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#15-rc2-constructor-input-migration). Rebuild caches containing PHP-native serialized RC.2 sort-direction enum instances or decode those values with RC.2 before upgrading. Backing strings and the I18n page JSON representation are preserved.
 
 For the earlier releases, see the [`1.0.0-rc.2` guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md) or the [`1.0.0-rc.1` guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.1/docs/guides/USAGE_GUIDE.md).
 

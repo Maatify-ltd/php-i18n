@@ -9,8 +9,8 @@ use Maatify\I18n\Enum\I18nErrorCodeEnum;
 
 /**
  * A storage operation failed or yielded an invalid result, such as an integer
- * outside PHP's range. A Persistence Ordering execution failure is retained
- * as the cause. Thrown PDOExceptions propagate unchanged.
+ * outside PHP's range. Ordering execution and transaction-control failures
+ * are retained as the cause. Thrown PDOExceptions propagate unchanged.
  */
 final class I18nStorageException extends I18nSystemException
 {
