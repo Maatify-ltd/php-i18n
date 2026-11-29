@@ -979,6 +979,107 @@ PHP,
     ],
 ];
 
+// PHP 8.4 can read the fixture source but cannot parse the pipe syntax.
+if (defined('T_PIPE')) {
+    $cases += [
+        'pipe after the end of a multiline comment is rejected' => [
+            <<<'PHP'
+<?php
+$result = $source /* Normalize the value.
+    End of note. */ |> trim(...);
+PHP,
+            'a split pipe operator must start its continuation line',
+        ],
+        'pipe starts on its own continuation after a multiline comment' => [
+            <<<'PHP'
+<?php
+$result = $source /* Normalize the value.
+    End of note. */
+    |> trim(...);
+PHP,
+            null,
+        ],
+        'pipe after a multiline operand rejects an extra indent level' => [
+            <<<'PHP'
+<?php
+$result = $provider
+    ->value()
+        |> trim(...);
+PHP,
+            'a split pipe operator must be indented once from its statement',
+        ],
+        'pipe after a multiline operand uses statement indentation' => [
+            <<<'PHP'
+<?php
+$result = $provider
+    ->value()
+    |> trim(...);
+PHP,
+            null,
+        ],
+        'a pipe cannot end the preceding line' => [
+            <<<'PHP'
+<?php
+$result = $source |>
+    trim(...);
+PHP,
+            'a split pipe operator must share the continuation line with its right operand',
+        ],
+        'a pipe needs whitespace on both sides' => [
+            <<<'PHP'
+<?php
+$result = $source|>trim(...);
+PHP,
+            'the pipe operator must have a space before and after it',
+        ],
+        'an inline pipe remains valid' => [
+            <<<'PHP'
+<?php
+$result = $source |> trim(...);
+PHP,
+            null,
+        ],
+        'a pipe chain inside a block starts after the preceding statement' => [
+            <<<'PHP'
+<?php
+function evaluate($source)
+{
+    if ($source === null) {
+        return null;
+    }
+
+    return $source
+        |> trim(...)
+        |> strlen(...);
+}
+PHP,
+            null,
+        ],
+        'a pipe in a multiline argument is indented from the argument' => [
+            <<<'PHP'
+<?php
+$result = consume(
+    $source
+        |> trim(...),
+    $fallback,
+);
+PHP,
+            null,
+        ],
+        'a pipe in a switch case is indented from its statement' => [
+            <<<'PHP'
+<?php
+switch ($source) {
+    case 'name':
+        return $source
+            |> trim(...);
+}
+PHP,
+            null,
+        ],
+    ];
+}
+
 $failures = [];
 foreach ($cases as $name => [$source, $expected]) {
     try {
