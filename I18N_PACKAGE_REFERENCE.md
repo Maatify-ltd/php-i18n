@@ -337,7 +337,7 @@ The Host authorizes these operations and controls which requests can use a previ
 
 ### 6.2 Exception catalog
 
-Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`), and extends a `maatify/exceptions` base. Each exception carries a stable `I18nErrorCodeEnum` code, except `I18nInvalidArgumentException`, which extends the `maatify/exceptions` validation class directly and carries its generic `INVALID_ARGUMENT` code (`n/a` in the table). Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution and move settlement failures, and the transaction runner's `TransactionExecutionException`, is defined in [§6.3](#63-storage-failure-contract).
+Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`) and extends a `maatify/exceptions` base. Concrete exceptions extend that base through an abstract I18n category class and carry a stable `I18nErrorCodeEnum` code. The exception is `I18nInvalidArgumentException`: it extends the `maatify/exceptions` validation class directly and carries its generic `INVALID_ARGUMENT` code (`n/a` in the table). Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution and move settlement failures, and the transaction runner's `TransactionExecutionException`, is defined in [§6.3](#63-storage-failure-contract).
 
 | Exception | Category | Error code | Raised by |
 |---|---|---|---|

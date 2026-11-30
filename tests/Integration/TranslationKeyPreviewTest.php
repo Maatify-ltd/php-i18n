@@ -169,6 +169,7 @@ final class TranslationKeyPreviewTest extends MysqlIntegrationTestCase
             [new PreviewTarget('web', 'home')],
             new DateTimeImmutable('2030-01-01 00:00:00', new DateTimeZone('UTC')),
         );
+        $definition = $this->previewTableDefinition();
         // Bypass the JSON column check so malformed stored text reaches hydration.
         $this->pdo()->exec('ALTER TABLE maa_i18n_translation_key_previews MODIFY targets LONGTEXT NOT NULL');
 
@@ -184,10 +185,26 @@ final class TranslationKeyPreviewTest extends MysqlIntegrationTestCase
                 self::assertInstanceOf($cause, $failure->getPrevious());
             }
         } finally {
-            $this->pdo()->exec('TRUNCATE TABLE maa_i18n_translation_key_previews');
-            $this->pdo()->exec('ALTER TABLE maa_i18n_translation_key_previews MODIFY targets JSON NOT NULL'
-                . " COMMENT 'Exact scope, domain, and optional key selectors'");
+            // Reinstall the table from the canonical schema and prove it matches the original definition.
+            $this->pdo()->exec('DROP TABLE maa_i18n_translation_key_previews');
+            $sql = file_get_contents(dirname(__DIR__, 2) . '/schema/translation-key-preview.sql');
+            self::assertIsString($sql);
+            $this->pdo()->exec($sql);
         }
+
+        self::assertSame($definition, $this->previewTableDefinition());
+    }
+
+    private function previewTableDefinition(): string
+    {
+        $statement = $this->pdo()->query('SHOW CREATE TABLE maa_i18n_translation_key_previews');
+        self::assertNotFalse($statement);
+        $row = $statement->fetch(\PDO::FETCH_NUM);
+        self::assertIsArray($row);
+        self::assertIsString($row[1] ?? null);
+
+        // AUTO_INCREMENT depends on earlier inserts, not on the table definition.
+        return (string) preg_replace('/ AUTO_INCREMENT=\d+/', '', $row[1]);
     }
 
     public function testRejectsInvalidActivation(): void

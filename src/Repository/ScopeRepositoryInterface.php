@@ -87,8 +87,9 @@ interface ScopeRepositoryInterface
      * implementation rejects them with I18nInvalidArgumentException before any
      * SQL. Other implementations keep their own handling of such input.
      *
-     * The built-in MySQL implementation owns its transaction through PdoTransactionRunner on the same
-     * connection and joins an active Host transaction without committing or rolling it back.
+     * The built-in MySQL implementation runs the move through PdoTransactionRunner on the same connection.
+     * It owns the transaction when none is active, and otherwise joins the active Host transaction without
+     * committing or rolling it back.
      *
      * @return bool true for a successful move or no-op, false only when the scope does not exist
      * @throws \Maatify\I18n\Exception\I18nInvalidArgumentException from the built-in MySQL implementation
