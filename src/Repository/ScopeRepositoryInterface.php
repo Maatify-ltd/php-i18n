@@ -82,7 +82,23 @@ interface ScopeRepositoryInterface
     /**
      * Move to a display position through maatify/php-persistence ordering.
      *
-     * @return bool false when the scope does not exist
+     * Callers pass a positive id and position. The Management service rejects
+     * other values before calling the repository, and the built-in MySQL
+     * implementation rejects them with I18nInvalidArgumentException before any
+     * SQL. Other implementations keep their own handling of such input.
+     *
+     * The built-in MySQL implementation runs the move through PdoTransactionRunner on the same connection.
+     * It owns the transaction when none is active, and otherwise joins the active Host transaction without
+     * committing or rolling it back.
+     *
+     * @return bool true for a successful move or no-op, false only when the scope does not exist
+     * @throws \Maatify\I18n\Exception\I18nInvalidArgumentException from the built-in MySQL implementation
+     *         when id or position is not positive, before any SQL
+     * @throws \Maatify\I18n\Exception\I18nStorageException from the built-in MySQL implementation when Ordering
+     *         reports an execution or settlement failure, or the existing target did not move
+     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException from the built-in
+     *         MySQL implementation when its owned transaction cannot begin or commit without a thrown PDO error
+     * @throws \PDOException when PDO throws; it propagates unchanged
      */
     public function moveToPosition(int $id, int $position): bool;
 }

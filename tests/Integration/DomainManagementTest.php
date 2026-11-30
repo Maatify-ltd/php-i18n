@@ -24,8 +24,8 @@ use Maatify\I18n\Management\Command\CreateDomainCommand;
 use Maatify\I18n\Management\Command\UpdateDomainMetadataCommand;
 use Maatify\I18n\Management\Criteria\DomainListCriteria;
 use Maatify\I18n\Tests\Support\MysqlIntegrationTestCase;
-use Maatify\PhpPersistence\Ordering\Exception\InvalidOrderingOperationException;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Package-owned domain management (GA-F04/F08/F09) against real MySQL.
@@ -255,12 +255,38 @@ final class DomainManagementTest extends MysqlIntegrationTestCase
         self::assertSame([1, 2, 3], $this->positions());
     }
 
-    public function testMoveToAnInvalidPositionIsRejectedByPersistence(): void
+    /**
+     * @return iterable<string, array{?int, int, string}>
+     */
+    public static function invalidMoves(): iterable
     {
-        $this->resetToOrdered('x');
+        yield 'zero position' => [null, 0, 'position'];
+        yield 'negative position' => [null, -1, 'position'];
+        yield 'zero id' => [0, 1, 'id'];
+        yield 'negative id' => [-5, 1, 'id'];
+    }
 
-        $this->expectException(InvalidOrderingOperationException::class);
-        $this->domainManagement->moveToPosition($this->idOf('x'), 0);
+    #[DataProvider('invalidMoves')]
+    public function testMoveRejectsNonPositiveInputBeforeStorage(?int $id, int $position, string $field): void
+    {
+        $this->resetToOrdered('x', 'y');
+        $target = $id ?? $this->idOf('y');
+        $expected = sprintf('I18n input "%s" must be a positive integer.', $field);
+
+        foreach ([
+            'service' => fn() => $this->domainManagement->moveToPosition($target, $position),
+            'repository' => fn() => $this->domains->moveToPosition($target, $position),
+        ] as $entry => $move) {
+            try {
+                $move();
+                self::fail("Expected the $entry to reject the move.");
+            } catch (I18nInvalidArgumentException $failure) {
+                self::assertSame($expected, $failure->getMessage(), $entry);
+            }
+
+            self::assertFalse($this->pdo()->inTransaction(), $entry);
+            self::assertSame(['x', 'y'], $this->orderedCodes(), $entry);
+        }
     }
 
     public function testSearchPaginatesFiltersAndOrdersByDisplayPosition(): void

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Maatify\I18n\Tests\Integration;
 
+use DateTimeImmutable;
+use DateTimeZone;
+use JsonException;
 use Maatify\I18n\Exception\I18nInvalidArgumentException;
 use Maatify\I18n\Exception\I18nStorageException;
 use Maatify\I18n\Repository\Mysql\MysqlTranslationKeyPreviewRepository;
@@ -11,6 +14,7 @@ use Maatify\I18n\ValueObject\PreviewTarget;
 use Maatify\I18n\Management\Service\TranslationKeyPreviewService;
 use Maatify\I18n\Tests\Support\MysqlIntegrationTestCase;
 use Maatify\I18n\Tests\Support\PreviewTestClock;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class TranslationKeyPreviewTest extends MysqlIntegrationTestCase
 {
@@ -123,6 +127,84 @@ final class TranslationKeyPreviewTest extends MysqlIntegrationTestCase
         }
 
         self::assertSame(1, $this->scalarInt("SELECT COUNT(*) FROM maa_i18n_scopes WHERE code = 'kept'"));
+    }
+
+    public function testDirectRepositoryInsertStoresTheSuppliedInstantInUtc(): void
+    {
+        $repository = new MysqlTranslationKeyPreviewRepository($this->pdo());
+        $deadline = new DateTimeImmutable('2030-01-01 12:00:00.250000', new DateTimeZone('+02:00'));
+
+        $created = $repository->insert([new PreviewTarget('web', 'home')], $deadline);
+
+        $stored = $this->pdo()->query('SELECT expires_at FROM maa_i18n_translation_key_previews WHERE id = ' . $created->id);
+        self::assertNotFalse($stored);
+        self::assertSame('2030-01-01 10:00:00.250000', $stored->fetchColumn());
+        self::assertSame('UTC', $created->expiresAt->getTimezone()->getName());
+        self::assertEquals($deadline, $created->expiresAt);
+
+        $utc = new DateTimeZone('UTC');
+        $active = $repository->getActive($created->id, new DateTimeImmutable('2030-01-01 09:59:59', $utc));
+        self::assertNotNull($active);
+        self::assertEquals($created->expiresAt, $active->expiresAt);
+        self::assertNull($repository->getActive($created->id, new DateTimeImmutable('2030-01-01 11:00:00', $utc)));
+    }
+
+    /**
+     * @return iterable<string, array{string, class-string<\Throwable>}>
+     */
+    public static function invalidStoredTargets(): iterable
+    {
+        yield 'malformed JSON' => ['{"targets":', JsonException::class];
+        yield 'rejected target' => ['[["web", "", null]]', I18nInvalidArgumentException::class];
+    }
+
+    /**
+     * @param class-string<\Throwable> $cause
+     */
+    #[DataProvider('invalidStoredTargets')]
+    public function testInvalidStoredTargetsRetainTheCause(string $targets, string $cause): void
+    {
+        $repository = new MysqlTranslationKeyPreviewRepository($this->pdo());
+        $created = $repository->insert(
+            [new PreviewTarget('web', 'home')],
+            new DateTimeImmutable('2030-01-01 00:00:00', new DateTimeZone('UTC')),
+        );
+        $definition = $this->previewTableDefinition();
+        // Bypass the JSON column check so malformed stored text reaches hydration.
+        $this->pdo()->exec('ALTER TABLE maa_i18n_translation_key_previews MODIFY targets LONGTEXT NOT NULL');
+
+        try {
+            $statement = $this->pdo()->prepare('UPDATE maa_i18n_translation_key_previews SET targets = :targets WHERE id = :id');
+            $statement->execute(['targets' => $targets, 'id' => $created->id]);
+
+            try {
+                $repository->getActive($created->id, new DateTimeImmutable('2029-01-01 00:00:00', new DateTimeZone('UTC')));
+                self::fail('Expected invalid stored targets to raise I18nStorageException.');
+            } catch (I18nStorageException $failure) {
+                self::assertSame('I18n storage failure (preview.hydrateTargets).', $failure->getMessage());
+                self::assertInstanceOf($cause, $failure->getPrevious());
+            }
+        } finally {
+            // Reinstall the table from the canonical schema and prove it matches the original definition.
+            $this->pdo()->exec('DROP TABLE maa_i18n_translation_key_previews');
+            $sql = file_get_contents(dirname(__DIR__, 2) . '/schema/translation-key-preview.sql');
+            self::assertIsString($sql);
+            $this->pdo()->exec($sql);
+        }
+
+        self::assertSame($definition, $this->previewTableDefinition());
+    }
+
+    private function previewTableDefinition(): string
+    {
+        $statement = $this->pdo()->query('SHOW CREATE TABLE maa_i18n_translation_key_previews');
+        self::assertNotFalse($statement);
+        $row = $statement->fetch(\PDO::FETCH_NUM);
+        self::assertIsArray($row);
+        self::assertIsString($row[1] ?? null);
+
+        // AUTO_INCREMENT depends on earlier inserts, not on the table definition.
+        return (string) preg_replace('/ AUTO_INCREMENT=\d+/', '', $row[1]);
     }
 
     public function testRejectsInvalidActivation(): void

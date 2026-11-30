@@ -39,11 +39,13 @@ final readonly class MysqlTranslationKeyPreviewRepository implements Translation
 
     /**
      * Insert and validate the generated identity in one transaction or savepoint.
+     * The deadline is stored as the same instant in UTC and returned in UTC.
      *
      * @param non-empty-list<PreviewTarget> $targets
      */
     public function insert(array $targets, DateTimeImmutable $expiresAt): TranslationKeyPreviewDTO
     {
+        $expiresAt = $expiresAt->setTimezone($this->utc);
         $rows = [];
 
         foreach ($targets as $target) {
@@ -127,8 +129,8 @@ final readonly class MysqlTranslationKeyPreviewRepository implements Translation
             }
 
             return $targets;
-        } catch (JsonException|I18nInvalidArgumentException) {
-            throw new I18nStorageException('preview.hydrateTargets');
+        } catch (JsonException|I18nInvalidArgumentException $failure) {
+            throw new I18nStorageException('preview.hydrateTargets', $failure);
         }
     }
 }

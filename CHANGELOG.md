@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 
 - Use Stable `maatify/php-persistence:^1.0` for Ordering, Pagination and Transactions. I18n remains an RC and is the only package that needs an explicit RC allowance for a clean installation.
+- **Breaking for invalid input:** scope and domain `moveToPosition()` reject a non-positive id or position with `I18nInvalidArgumentException` before storage access. RC.2 let the Persistence `InvalidOrderingOperationException` escape, so the exception type, marker interface and message change for that input. Handlers of `InvalidOrderingOperationException` or `PhpPersistenceExceptionInterface` around these calls must catch `I18nInvalidArgumentException`. Handlers of `ValidationMaatifyException` still match. Valid moves are unchanged.
 - PHP-native cached Persistence page DTOs and sort directions require migration from RC.2. Clear and rebuild the cache, or decode entries with the previous installation and store JSON or backing strings before switching to Stable. Page JSON and the `ASC`/`DESC` backing strings remain compatible.
 
 ### Fixed
@@ -29,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Use current key uniqueness when an older Host snapshot still sees a released name.
 - Read exact key identities and translations together. Built-in MySQL domain reads also apply governance in the same statement.
 - Serialize initial scope and domain display order allocation.
-- Roll back failed preview activations and support injected preview storage.
+- Roll back failed preview activations and support injected preview storage. The built-in storage keeps the deadline instant in UTC, and an invalid stored target keeps the decoding or validation error as its cause.
 - Reject invalid stored activity flags and malformed language filter lists. Measure UTF-8 input lengths independently of Host encoding.
 - Correct the coverage rebuild procedure after authorized manual key deletion.
 

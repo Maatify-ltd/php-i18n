@@ -148,7 +148,7 @@ All constructors take a `TransactionRunnerInterface` first. Fail-hard.
 | `I18nScopeDomainManagementService(tx, ScopeRepositoryInterface, DomainRepositoryInterface, DomainScopeRepositoryInterface)` | `assign(string $scopeCode, string $domainCode): void`, `unassign(string $scopeCode, string $domainCode): void` |
 
 - `create` returns the new id and appends the display position (a position is never an input).
-- Direct raw IDs accepted by these services (`setActive` and `changeCode`) must be positive; otherwise `I18nInvalidArgumentException` is thrown before repository access.
+- Direct raw IDs accepted by these services (`setActive`, `changeCode` and `moveToPosition`) and the `moveToPosition` position must be positive; otherwise `I18nInvalidArgumentException` is thrown before repository access.
 - `changeCode` throws `I18nInvalidArgumentException` for a non-positive id, an empty new code or one longer than 32 (scope) or 64 (domain) characters; `ScopeInUseException` / `DomainInUseException` when the current code is used by an assignment or a key; `ScopeAlreadyExistsException` / `DomainAlreadyExistsException` when the new code is taken; `ScopeNotFoundException` / `DomainNotFoundException` for an unknown positive id.
 - `moveToPosition` is delegated to `maatify/php-persistence` ordering (positions are clamped); an unknown id throws `ScopeNotFoundException` / `DomainNotFoundException`.
 - `assign` / `unassign` throw `ScopeNotFoundException`, `DomainNotFoundException`, and respectively `DomainScopeAlreadyAssignedException` / `DomainScopeNotAssignedException`.
@@ -298,7 +298,7 @@ Command-repository mutation return contracts follow this matrix:
 |---|---|---|
 | Scope/domain/key `create` | `int` | generated row ID |
 | Scope/domain `updateMetadata`, `setActive`; key `updateDescription` | `bool` | true when a stored value changes, false when the row is unchanged or missing, with either PDO found-rows mode |
-| Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a zero-row move on an existing target, a Persistence Ordering execution failure, or a Persistence transaction-control failure from the move raises `I18nStorageException`; thrown PDO errors propagate unchanged |
+| Scope/domain `moveToPosition` | `bool` | true for a successful move or no-op, false only for a missing target; a non-positive id or position raises `I18nInvalidArgumentException` before any SQL; a zero-row move on an existing target, a Persistence Ordering execution failure, or a Persistence transaction-control failure from the move raises `I18nStorageException`; thrown PDO errors propagate unchanged |
 | `DomainScopeRepositoryInterface::unassign` | `bool` | whether the exact mapping row was deleted |
 | `TranslationRepositoryInterface::deleteByLanguageAndKey` | `bool` | whether the exact translation row was deleted |
 
@@ -337,7 +337,7 @@ The Host authorizes these operations and controls which requests can use a previ
 
 ### 6.2 Exception catalog
 
-Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`), extends a `maatify/exceptions` base through an abstract I18n category class, and carries a stable `I18nErrorCodeEnum` code. Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution and move settlement failures is defined in [§6.3](#63-storage-failure-contract).
+Every exception defined by the Package implements `Maatify\I18n\Exception\I18nExceptionInterface` (extends `Throwable`) and extends a `maatify/exceptions` base. Concrete exceptions extend that base through an abstract I18n category class and carry a stable `I18nErrorCodeEnum` code. The exception is `I18nInvalidArgumentException`: it extends the `maatify/exceptions` validation class directly and carries its generic `INVALID_ARGUMENT` code (`n/a` in the table). Thrown `PDOException` values propagate unchanged. The handling of Persistence Ordering execution and move settlement failures, and the transaction runner's `TransactionExecutionException`, is defined in [§6.3](#63-storage-failure-contract).
 
 | Exception | Category | Error code | Raised by |
 |---|---|---|---|
@@ -345,7 +345,7 @@ Every exception defined by the Package implements `Maatify\I18n\Exception\I18nEx
 | `DomainNotAllowedException` | business rule | `DOMAIN_NOT_ALLOWED` | governance policy |
 | `DomainScopeViolationException` | business rule | `DOMAIN_SCOPE_VIOLATION` | governance policy |
 | `InvalidLanguageCodeException` | business rule | `LANGUAGE_CODE_INVALID` | `LanguageCode`, `UpsertTranslationCommand`, `deleteTranslation`, `rekeyLanguageCode` |
-| `I18nInvalidArgumentException` | validation | n/a | commands, criteria, `changeCode`, `domainCoverage` |
+| `I18nInvalidArgumentException` | validation | n/a | commands, criteria, non-positive raw IDs accepted by services, scope/domain `moveToPosition` for a non-positive id or position (before any SQL, in the services and the MySQL repositories), `changeCode`, `domainCoverage` |
 | `TranslationKeyAlreadyExistsException` | conflict | `TRANSLATION_KEY_ALREADY_EXISTS` | `createKey`, `renameKey` |
 | `LanguageCodeAlreadyInUseException` | conflict | `LANGUAGE_CODE_ALREADY_IN_USE` | `rekeyLanguageCode` |
 | `ScopeAlreadyExistsException` / `DomainAlreadyExistsException` | conflict | `SCOPE_ALREADY_EXISTS` / `DOMAIN_ALREADY_EXISTS` | `create`, `changeCode` |
@@ -368,7 +368,7 @@ Duplicate races end in the Package exception, never a raw PDO error: the databas
 
 ### 6.3 Storage failure contract
 
-`PDO::ERRMODE_EXCEPTION` is the supported mode. A thrown `PDOException` propagates unchanged. A non-throwing failure state reported by the I18n PDO gateway becomes `I18nStorageException`. On scope and domain Ordering reads and moves, I18n wraps `OrderingExecutionException` as `I18nStorageException` and preserves the original cause. I18n also wraps a `TransactionExecutionException` from the raw Persistence `moveWithinScope()` call as `I18nStorageException` with the original cause. It performs the current read that distinguishes zero-row movement from a missing target only when the move returns a settled `false`. A move that reports zero changed rows raises `I18nStorageException` when the target row still exists. The surrounding transaction runner keeps its own begin and commit failure contract. A database integer outside the PHP integer range raises `I18nStorageException` before it can be used as a hydrated value or generated identifier. Storage failures propagate to the caller and retain their separate meaning from a miss, an empty list or a governance denial.
+`PDO::ERRMODE_EXCEPTION` is the supported mode. A thrown `PDOException` propagates unchanged. A non-throwing failure state reported by the I18n PDO gateway becomes `I18nStorageException`. On scope and domain Ordering reads and moves, I18n wraps `OrderingExecutionException` as `I18nStorageException` and preserves the original cause. I18n also wraps a `TransactionExecutionException` from the raw Persistence `moveWithinScope()` call as `I18nStorageException` with the original cause. It performs the current read that distinguishes zero-row movement from a missing target only when the move returns a settled `false`. A move that reports zero changed rows raises `I18nStorageException` when the target row still exists. Transaction runners keep their own begin and commit failure contract: the runner injected into a Service, and the `PdoTransactionRunner` around scope and domain moves, raise `Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException` unchanged when `PdoTransactionRunner` reports a non-throwing BEGIN or COMMIT failure. When a repository compares converted or truncated text under its own runner, it retains that failure as the cause of `I18nStorageException` instead (see [section 5.11](#511-repository-contracts-mysql-implementations-and-php-di-adapter)). A database integer outside the PHP integer range raises `I18nStorageException` before it can be used as a hydrated value or generated identifier. Storage failures propagate to the caller and retain their separate meaning from a miss, an empty list or a governance denial.
 
 ## 7. Transactions and Concurrency
 
@@ -414,7 +414,7 @@ Duplicate races end in the Package exception, never a raw PDO error: the databas
 | `TranslationKeyPreviewDTO::labelFor(scope, domain, key)` | Returns `scope.domain.key` on a match and null otherwise. The label is for display. Keep the three components separate when matching. |
 | `TranslationKeyPreviewDTO::applyToDomain(scope, domain, messages)` | Replaces matching values without mutating the source map or introducing new entries. |
 
-Construct `TranslationKeyPreviewService` with a `TranslationKeyPreviewRepositoryInterface` and a clock. `MysqlTranslationKeyPreviewRepository(PDO)` is the supported built-in implementation. The service also accepts a PDO as its first argument for RC.2 compatibility. Preview reads and writes use the supplied connection and honor its transaction boundaries. Preview changes affect new snapshots once visible to the reading connection. The Host supplies the clock and applies the feature only in authorized presentation paths. The existing Consumer and Management read APIs keep their normal behavior. See the [usage guide](docs/guides/USAGE_GUIDE.md#12-translation-key-preview) for PHP and JavaScript wiring.
+Construct `TranslationKeyPreviewService` with a `TranslationKeyPreviewRepositoryInterface` and a clock. `MysqlTranslationKeyPreviewRepository(PDO)` is the supported built-in implementation. Its `insert()` stores the supplied deadline as the same instant in UTC and returns it in UTC. The service also accepts a PDO as its first argument for RC.2 compatibility. Preview reads and writes use the supplied connection and honor its transaction boundaries. Preview changes affect new snapshots once visible to the reading connection. The Host supplies the clock and applies the feature only in authorized presentation paths. The existing Consumer and Management read APIs keep their normal behavior. See the [usage guide](docs/guides/USAGE_GUIDE.md#12-translation-key-preview) for PHP and JavaScript wiring.
 
 ## 9. Consumer Workflow
 

@@ -13,6 +13,7 @@ interface TranslationKeyPreviewRepositoryInterface
 {
     /**
      * Persist a preview and return its validated identity atomically.
+     * Preserve the deadline's instant whatever its timezone.
      *
      * @param non-empty-list<PreviewTarget> $targets
      */
