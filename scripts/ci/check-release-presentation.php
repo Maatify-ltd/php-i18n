@@ -18,7 +18,7 @@ if (!is_dir($root) || !in_array($mode, ['checkout', 'qualified'], true) || count
 
 $target = '1.0.0-rc.3';
 $previous = '1.0.0-rc.2';
-$dependency = '^1.0';
+$dependency = '^1.1';
 $packagist = 'https://packagist.org/packages/maatify/php-i18n#v';
 $github = 'https://github.com/Maatify-ltd/php-i18n/releases/tag/v';
 $documents = [];

@@ -8,7 +8,7 @@ For the published RC.2 and its historical exact Persistence RC allowance:
 bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.2 2b449274e4017ea3a1be98feaf00639daeadbc6b
 ```
 
-For RC.3, run the same command with `v1.0.0-rc.3` and the independently recorded qualified SHA after publication. The clean consumer requests I18n with `@RC` and resolves Persistence within the Stable `^1.0` dependency range. The only special case is the earlier release that records an exact Persistence RC constraint.
+For RC.3, run the same command with `v1.0.0-rc.3` and the independently recorded qualified SHA after publication. The clean consumer requests I18n with `@RC` and resolves Persistence within the Stable `^1.1` dependency range. The only special case is the earlier release that records an exact Persistence RC constraint.
 
 The verifier expands Packagist’s minified metadata and requires one record for the target’s Composer version identity. It checks the exact release tag and both source and dist references against the qualified Git SHA. It installs through a clean temporary Composer root with `minimum-stability: stable` and verifies one installed I18n record, its actual dist mode, and the resolved Persistence version. It verifies that the I18n RC archives contain regular files and directories, checks the required files, and compares the complete installed contents with the qualified Git archive. It also checks production autoload and reports cleanup.
 

@@ -1,12 +1,13 @@
 # ADR-026 — Adopt Stable PHP Persistence Major 1
 
 - **Decision ID:** ADR-026
-- **Status:** ACTIVE
+- **Status:** SUPERSEDED
 - **Date:** 2026-11-29
 - **Decision Authority:** The Package Owner authorized adopting Stable Persistence 1.0.0 and implementing the agreed Phase 3 scope on the [release roadmap](https://github.com/Maatify-ltd/php-i18n/issues/28).
 - **Scope:** Shared PDO capabilities, the public runtime and Host transaction contracts, and the RC.2 cache migration in `maatify/php-i18n`.
 - **Canonical Contract / Current Owner:** [Package Reference](../../I18N_PACKAGE_REFERENCE.md).
 - **Supersedes:** [ADR-023](ADR-023-persistence-rc2-pin.md).
+- **Superseded By:** [ADR-028](ADR-028-persistence-owned-transaction-end.md).
 
 ## Context
 

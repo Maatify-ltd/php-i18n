@@ -91,7 +91,7 @@ requirements=("$package:${tag#v}@RC")
 constraint="$(jq -er '.require["maatify/php-persistence"] // ""' "$work/expected/composer.json")"
 persistence_version=""
 case "$constraint" in
-    '^1.0'|'')
+    '^1.1'|'')
         ;;
     *)
         persistence_version="${constraint#>=}"
@@ -130,7 +130,7 @@ if [[ -n "$constraint" ]]; then
       .packages | map(select(.name == "maatify/php-persistence"))
       | select(length == 1) | .[0]
       | select(
-          if $expected == "" then .version | test("^v?1\\.[0-9]+\\.[0-9]+$")
+          if $expected == "" then .version | test("^v?1\\.[1-9][0-9]*\\.[0-9]+$")
           else (.version | ltrimstr("v")) == $expected end
         )
       | {name, version, "installation-source", source, dist}

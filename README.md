@@ -10,7 +10,7 @@
 
 [![Status](https://img.shields.io/badge/Status-Release%20Candidate-blue)](#installation)
 [![Version](https://img.shields.io/badge/Artifact-1.0.0--rc.3-blue)](#installation)
-[![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4.27%20%3C8.5.0%20%7C%7C%20%3E%3D8.5.12%20%3C8.6.0-8892BF)](composer.json)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-Level%20Max-4E8CAE)](phpstan.neon)
 
@@ -51,18 +51,18 @@ Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At prepa
 
 | Requirement | Constraint |
 |---|---|
-| Composer PHP eligibility | `>=8.4.27 <8.5.0 \|\| >=8.5.12 <8.6.0` |
-| Verified PHP support | Stable PHP 8.4 and 8.5 within the Composer eligibility range |
+| Composer PHP eligibility | `^8.4` (technical compatibility, not a security floor) |
+| Verified PHP support | Stable PHP 8.4, 8.5 and 8.6. Use a patch release with current PHP security fixes |
 | Extensions | `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | `maatify/exceptions` | `^1.1` |
-| `maatify/php-persistence` | `^1.0` (minimum `1.0.0`) |
+| `maatify/php-persistence` | `^1.1` (minimum `1.1.0`) |
 | `maatify/shared-common` | `^1.0` |
 | Database | MySQL (InnoDB, `utf8mb4`); MySQL 8.4 is the version exercised by the package verification |
 | Optional | `php-di/php-di` and `psr/container` only for the optional PHP-DI adapter (`suggest`) |
 
 ## Installation
 
-The exact command below resolves once `1.0.0-rc.3` is published on Packagist. Only I18n requires an explicit RC allowance. Composer resolves the Stable Persistence dependency within `^1.0` while keeping `minimum-stability: stable`. For the version available at preparation, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+The exact command below resolves once `1.0.0-rc.3` is published on Packagist. Only I18n requires an explicit RC allowance. Composer resolves the Stable Persistence dependency within `^1.1` while keeping `minimum-stability: stable`. For the version available at preparation, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
 
 ```bash
 composer require maatify/php-i18n:1.0.0-rc.3@RC
@@ -170,7 +170,7 @@ Maintained examples cover every material capability and run against a disposable
 | Gate | State |
 |---|---|
 | PHPStan level `max` (src, tests, examples, consumer harness) | enforced, zero errors, no baseline, no suppressions |
-| Unit suite (no Docker) and real-MySQL Integration suite | enforced on PHP 8.4 and 8.5 |
+| Unit suite (no Docker) and real-MySQL Integration suite | enforced on PHP 8.4, 8.5 and 8.6 |
 | Dependency compatibility | latest-compatible and lowest-supported resolutions both verified |
 | Consumer Verification Harness | repository-path dependency in an external Composer root, production autoload, real MySQL, two clean runs; [published RC dist and presentation results](docs/guides/PUBLISHED_ARTIFACT_VERIFICATION.md) is recorded separately |
 | Examples | every example smoke-executed |
@@ -192,20 +192,20 @@ composer verify          # canonical Package gates on the currently resolved dep
 | Composer validation | `composer check:composer` | Quality |
 | Platform requirements | `composer check:platform` | Quality, Dependencies |
 | Strict production autoload | `composer check:autoload` | Quality |
-| PHP compatibility | `composer check:php-constraint` checks Composer eligibility, and `composer check:php-runtime` checks a Stable interpreter | Quality and PHP matrix jobs |
+| PHP compatibility | `composer check:php-constraint` checks the technical Composer range, and `composer check:php-runtime` checks the running interpreter against the pinned security policy | Quality (range); every job that runs PHP checks (interpreter) |
 | PHP syntax | `composer check:syntax` | Quality |
 | PHPStan max | `composer analyse` | Quality, Dependencies |
-| PHP-FIG PER Coding Style 3.1 | `composer check:style` | Quality, Dependencies |
+| PHP-FIG PER Coding Style 3.1 | `composer check:style` (`composer check:per-cs` without PHP CS Fixer on PHP 8.6) | Quality, Dependencies |
 | Whitespace | `composer check:whitespace` | Quality |
 | Documentation consistency | `composer check:docs` | Quality |
-| Unit | `composer test:unit` | Unit (PHP 8.4, 8.5), Dependencies |
-| Real-MySQL Integration | `composer test:integration` | Integration (PHP 8.4, 8.5), Dependencies |
-| Examples smoke | `composer check:examples` | Examples (PHP 8.4, 8.5) |
-| Consumer Verification | `composer verify:consumer` | Consumer Verification (PHP 8.4, 8.5) |
+| Unit | `composer test:unit` | Unit (PHP 8.4, 8.5, 8.6), Dependencies |
+| Real-MySQL Integration | `composer test:integration` | Integration (PHP 8.4, 8.5, 8.6), Dependencies |
+| Examples smoke | `composer check:examples` | Examples (PHP 8.4, 8.6) |
+| Consumer Verification | `composer verify:consumer` | Consumer Verification (PHP 8.4, 8.6) |
 | Composer audit | `composer check:audit` | Audit |
 | Workflow lint | `composer check:workflows` (actionlint over standalone repository workflows; actionlint must already be available on PATH) | Workflow Lint |
 
-`composer verify` runs the canonical Package verification gate set on the dependency versions currently installed or resolved, including Style and Workflow Lint. CI runs latest-compatible and lowest-supported dependency resolutions as separate compatibility modes; neither mode is part of `composer verify`, and `composer verify` does not run `composer update`.
+`composer verify` runs the canonical Package verification gate set on the dependency versions currently installed or resolved, including Style and Workflow Lint. CI runs latest-compatible and lowest-supported dependency resolutions as separate compatibility modes; neither mode is part of `composer verify`, and `composer verify` does not run `composer update`. Dependencies runs both on PHP 8.4 and 8.6. To reproduce one, run `CI=true bash scripts/ci/resolve-dependencies.sh latest` (or `lowest`) in a throwaway clone, because `latest` removes the emulated PHP platform from its `composer.json`.
 
 The final aggregate job of the workflow is `I18n Package CI Gate`.
 

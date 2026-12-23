@@ -180,7 +180,7 @@ Also public:
 - `I18nScopeReadService(ScopeRepositoryInterface)`: `listScopes(): ScopeCollectionDTO`, `listActiveScopes(): ScopeCollectionDTO` (bounded governance lists in display order).
 - `I18nDomainReadService(DomainRepositoryInterface, DomainScopeRepositoryInterface)`: `listDomainsForScope(string $scopeCode): DomainCollectionDTO` (fail-soft: empty for an unknown scope; active domains assigned to the scope).
 
-`PageResultDTO` and `PageRequest` (in the `Maatify\PhpPersistence\Pagination` namespace tree) are owned by `maatify/php-persistence` (`^1.0`); I18n supplies filters, search, count alignment, row mapping and the sort keys below.
+`PageResultDTO` and `PageRequest` (in the `Maatify\PhpPersistence\Pagination` namespace tree) are owned by `maatify/php-persistence` (`^1.1`); I18n supplies filters, search, count alignment, row mapping and the sort keys below.
 
 | List | Allowed `sortBy` keys | Default sort |
 |---|---|---|
@@ -374,6 +374,7 @@ Duplicate races end in the Package exception, never a raw PDO error: the databas
 
 - **Transaction runner at the service layer:** translation writes, scope and domain mutations other than `moveToPosition()`, scope–domain assignment mutations, and `I18nStatsRebuilder::fullRebuild()` run through `maatify/php-persistence`'s `TransactionRunnerInterface` (`PdoTransactionRunner` is the supported implementation).
 - **Runner-backed operations without an outer transaction:** the runner owns `BEGIN` / `COMMIT` / `ROLLBACK`.
+- **Session `completion_type`:** on a connection that is exactly `PDO` or `Pdo\Mysql`, a transaction owned by the runner, a move or a preview activation ends without chaining a new transaction or releasing the session, whatever `completion_type` the Host set. I18n does not change that setting. A `PDO` subclass keeps its own `commit()` and `rollBack()`, so the setting still applies: use `completion_type = NO_CHAIN` on such a connection. The Host always ends its own outer transaction.
 - **Outer transaction supported:** when the connection already has an active transaction, I18n participates and never commits or rolls back the caller's transaction; the original `Throwable` is preserved. Atomic composition with Host data requires the **same `PDO` connection**.
 - **Translation key preview:** MySQL activation validates its generated ID within an owned transaction or an operation-local savepoint. An activation failure rolls back its insert within that boundary. The Host owns any outer transaction. See [section 8.1](#81-optional-translation-key-preview).
 - **Translation key placement:** upserts and deletes lock the current key row for sharing before changing a translation. Its placement stays stable through the summary refresh, including when the Host already has a repeatable-read snapshot.

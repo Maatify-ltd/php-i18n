@@ -4,7 +4,7 @@ How to integrate `maatify/php-i18n` into an application. This guide presents the
 
 > Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At preparation, Release Candidate [`1.0.0-rc.2`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.2) was available on Packagist. No Published Stable release or Stable support line existed at preparation.
 
-The examples below apply to `1.0.0-rc.3`. The exact command below resolves once `1.0.0-rc.3` is published on Packagist. See [requirements](../../composer.json). Only I18n requires an RC allowance. Composer resolves the Stable Persistence dependency within `^1.0` with `minimum-stability: stable`.
+The examples below apply to `1.0.0-rc.3`. The exact command below resolves once `1.0.0-rc.3` is published on Packagist. See [requirements](../../composer.json). Only I18n requires an RC allowance. Composer resolves the Stable Persistence dependency within `^1.1` with `minimum-stability: stable`.
 
 ```bash
 composer require maatify/php-i18n:1.0.0-rc.3@RC
@@ -30,7 +30,7 @@ After the migration, run `I18nStatsRebuilder::fullRebuild()` with write traffic 
 
 **You need:**
 
-- For the checkout used in these examples, PHP `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0` with `ext-pdo`, `ext-pdo_mysql` and `ext-mbstring`. See [composer.json](../../composer.json) for the checkout requirements.
+- For the checkout used in these examples, PHP `^8.4` with `ext-pdo`, `ext-pdo_mysql` and `ext-mbstring`. This is a technical range, so run a patch release that has the current PHP security fixes. See [composer.json](../../composer.json) for the checkout requirements.
 - a MySQL database and a `PDO` connection with `PDO::ERRMODE_EXCEPTION`;
 - the canonical schema applied once to a fresh database: [schema/schema.i18n.sql](../../schema/schema.i18n.sql) (it starts with `DROP TABLE IF EXISTS` for the eight `maa_i18n_*` tables, so never apply it over live data);
 - a clock implementing `Maatify\SharedCommon\Contracts\ClockInterface` (for example `SystemClock`).
