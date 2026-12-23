@@ -52,7 +52,7 @@ Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At prepa
 | Requirement | Constraint |
 |---|---|
 | Composer PHP eligibility | `^8.4` (technical compatibility, not a security floor) |
-| Verified PHP support | Stable PHP 8.4 and 8.5. Use a patch release with current PHP security fixes |
+| Verified PHP support | Stable PHP 8.4, 8.5 and 8.6. Use a patch release with current PHP security fixes |
 | Extensions | `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | `maatify/exceptions` | `^1.1` |
 | `maatify/php-persistence` | `^1.1` (minimum `1.1.0`) |
