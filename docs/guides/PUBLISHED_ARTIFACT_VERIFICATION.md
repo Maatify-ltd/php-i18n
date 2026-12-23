@@ -8,10 +8,10 @@ For the published RC.2 and its historical exact Persistence RC allowance:
 bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.2 2b449274e4017ea3a1be98feaf00639daeadbc6b
 ```
 
-For RC.3, pass the independently recorded qualified SHA, the accepted evidence file and its SHA-256 from the work record after publication:
+For the published RC.3, save the accepted evidence file from its [work record](https://github.com/Maatify-ltd/php-i18n/issues/28#issuecomment-7991231225) and pass the recorded qualified SHA and file SHA-256:
 
 ```bash
-bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.3 <qualified-sha> <accepted-evidence-file> <accepted-evidence-sha256>
+bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.3 cfc242bf45f0ea27a0072a80a449e220c3a585d3 <accepted-evidence-file> ff9b1d2ce11420b28c44e2f9e4d592a6ca7f7665389f0bc662eae8c14ff0cdbe
 ```
 
 RC.1 and RC.2 take no evidence file because they were qualified before it existed. From RC.3 onward, the verifier checks the file against its recorded SHA-256, then the target, the SHA, every mechanical result and every Lead verdict before it contacts Packagist. It also recomputes the Git archive hashes. Packagist serves the GitHub archive of the tag, so the Git archive is the qualified representation, whatever the installation returns.
@@ -34,6 +34,12 @@ A failed run reports `publication-integrity=NOT-PASS` with one cause:
 | `channel` | The qualified content is intact, but Packagist metadata or the installed dist differs | Correct the channel and run the verification again |
 | `content` | The published content itself is defective | Prepare a new exact release |
 | `undetermined` | The cause is not known, for example after a network or installation failure, or when a check itself could not run | Investigate. The result stays NOT PASS |
+
+## Recorded result for v1.0.0-rc.3
+
+The [verification record on issue #28](https://github.com/Maatify-ltd/php-i18n/issues/28#issuecomment-7991296759) reports `publication-integrity=PASS` on 2026-12-23. A clean Composer project installed the exact Packagist dist with Persistence `v1.2.0`. The installed content matches the qualified commit `cfc242bf45f0ea27a0072a80a449e220c3a585d3` and its accepted evidence.
+
+The Consumer Verification Harness passed **68/68 checks** in two clean runs on PHP **8.4.29** and **8.6.1** in [CI on the same commit](https://github.com/Maatify-ltd/php-i18n/actions/runs/51309056550). Those runs installed the package from a repository path, not from Packagist.
 
 ## Recorded result for v1.0.0-rc.2
 

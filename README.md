@@ -29,7 +29,7 @@
 
 `maatify/php-i18n` is a governed, database-driven translation layer for PHP: structured keys, exact-scope translation values in MySQL, fail-soft runtime reads, management reads for admin screens, and operational coverage facts. Language identity stays with the Host: I18n stores an exact, nullable language code and never applies a fallback.
 
-Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At preparation, Release Candidate [`1.0.0-rc.2`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.2) was available on Packagist. No Published Stable release or Stable support line existed at preparation. See [Installation](#installation).
+Release Candidate [`1.0.0-rc.3`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.3) is available on Packagist. I18n has no Published Stable release or Stable support line. See [Installation](#installation).
 
 </div>
 
@@ -62,7 +62,7 @@ Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At prepa
 
 ## Installation
 
-The exact command below resolves once `1.0.0-rc.3` is published on Packagist. Only I18n requires an explicit RC allowance. Composer resolves the Stable Persistence dependency within `^1.1` while keeping `minimum-stability: stable`. For the version available at preparation, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+Run this command in your Composer project. Only I18n requires an explicit RC allowance. Composer resolves the Stable Persistence dependency within `^1.1` while keeping `minimum-stability: stable`. For the previous release, see the [`1.0.0-rc.2` installation guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
 
 ```bash
 composer require maatify/php-i18n:1.0.0-rc.3@RC
@@ -176,7 +176,7 @@ Maintained examples cover every material capability and run against a disposable
 | Examples | every example smoke-executed |
 | Release artifact verification | [Archive verification procedure](docs/guides/RELEASE_ARTIFACT_VERIFICATION.md) |
 | Composer audit and platform requirements | enforced |
-| Release artifact | `1.0.0-rc.3` was unpublished at preparation. See [CHANGELOG.md](CHANGELOG.md) |
+| Release | Release Candidate `1.0.0-rc.3`, published on 2026-12-23. See [CHANGELOG.md](CHANGELOG.md) |
 
 ## Development and Testing
 
@@ -198,7 +198,7 @@ composer verify          # canonical Package gates on the currently resolved dep
 | Coding style (PHP CS Fixer, `@PER-CS3x0`) | `composer check:style`; `composer format` applies it | Quality |
 | Whitespace | `composer check:whitespace` | Quality |
 | Documentation consistency | `composer check:docs` | Quality |
-| Release archive verification | `bash scripts/ci/verify-release-artifact.sh <candidate-sha>`, see the [procedure](docs/guides/RELEASE_ARTIFACT_VERIFICATION.md); not part of `composer verify` | Quality |
+| Release archive verification | `bash scripts/ci/verify-release-artifact.sh <candidate-sha>`, see the [procedure](docs/guides/RELEASE_ARTIFACT_VERIFICATION.md); not part of `composer verify` | None after the RC.3 publication; enabled again for the next target |
 | Unit | `composer test:unit` | Unit (PHP 8.4, 8.5, 8.6), Dependencies |
 | Real-MySQL Integration | `composer test:integration` | Integration (PHP 8.4, 8.5, 8.6), Dependencies |
 | Examples smoke | `composer check:examples` | Examples (PHP 8.4, 8.6) |

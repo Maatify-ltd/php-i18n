@@ -13,7 +13,7 @@ The API below describes the `1.0.0-rc.3` artifact. See the [`1.0.0-rc.2` Package
 |---|---|
 | Composer identity | `maatify/php-i18n` |
 | Root namespace | `Maatify\I18n\` (PSR-4, `src/`) |
-| Distribution state | Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At preparation, Release Candidate [`1.0.0-rc.2`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.2) was available on Packagist. No Published Stable release or Stable support line existed at preparation. |
+| Distribution state | Release Candidate [`1.0.0-rc.3`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.3) is available on Packagist. I18n has no Published Stable release or Stable support line. |
 | Form today | Standalone Composer package / standalone repository. Everything in this file applies to the repository root. |
 | PHP | See the exact constraints in [composer.json](composer.json). |
 | Persistence | Package-owned MySQL schema of eight core `maa_i18n_*` tables ([schema/schema.i18n.sql](schema/schema.i18n.sql)) through `PDO` |

@@ -5,7 +5,7 @@
 
 ## Current Support State
 
-Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. No Published Stable release or Stable support line existed at preparation. Release Candidates do not establish Stable support.
+Release Candidate [`1.0.0-rc.3`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.3) is available on Packagist. I18n has no Published Stable release or Stable support line. Release Candidates do not establish Stable support.
 
 ## Reporting a Vulnerability
 
