@@ -34,8 +34,9 @@ foreach (['README.md', 'SECURITY.md', 'llms.txt', 'I18N_PACKAGE_REFERENCE.md', '
 $errors = [];
 $composer = json_decode($documents['composer.json'], true);
 if (!is_array($composer) || ($composer['name'] ?? null) !== 'maatify/php-i18n'
+    || ($composer['version'] ?? $target) !== $target
     || ($composer['require']['maatify/php-persistence'] ?? null) !== $dependency) {
-    $errors[] = 'composer.json: require the exact package identity and the Stable Persistence range ' . $dependency;
+    $errors[] = 'RP-MANIFEST composer.json: require the exact package identity, no other version and the Stable Persistence range ' . $dependency;
 }
 
 $changelog = $documents['CHANGELOG.md'];
@@ -56,7 +57,7 @@ if (count($targetHeadings[0]) !== 1
     || !str_contains($targetChanges[1], '`maatify/php-persistence:' . $dependency . '`')
     || !str_contains($changelog, '[' . $previous . ']: ' . $github . $previous)
     || !str_contains($changelog, $packagist . $previous)) {
-    $errors[] = 'CHANGELOG.md: require one exact RC.3 entry, correct release date and link state, Stable dependency and RC.2 history';
+    $errors[] = 'RP-CL-STRUCT CHANGELOG.md: require one exact RC.3 entry, correct release date and link state, Stable dependency and RC.2 history';
 }
 
 $candidateState = 'Release Candidate artifact `' . $target . '` was unpublished at preparation.';
@@ -84,7 +85,7 @@ foreach (['README.md', 'SECURITY.md', 'llms.txt', 'I18N_PACKAGE_REFERENCE.md', '
         || str_contains($content, $liveState)
         || preg_match('/\b(?:published|available)\s+Release Candidate\s+`' . preg_quote($target, '/') . '`/i', $content) === 1
         || $claimsStableSupport) {
-        $errors[] = $path . ': keep exact artifact identity, prior RC availability and support scoped to preparation';
+        $errors[] = ($path === 'SECURITY.md' ? 'RP-SEC-LIFECYCLE ' : 'RP-ID-TARGET ') . $path . ': keep exact artifact identity, prior RC availability and support scoped to preparation';
     }
 }
 
@@ -103,7 +104,7 @@ foreach (['README.md', 'docs/guides/USAGE_GUIDE.md'] as $path) {
     $installExamples = preg_match_all($requireCommand, $shellExamples);
     if ($commands[0] !== [$install] || $installExamples !== 1
         || str_contains($documents[$path], $resolutionCondition) === $published) {
-        $errors[] = $path . ': require one exact I18n-only RC install command and matching availability language';
+        $errors[] = 'RP-INSTALL ' . $path . ': require one exact I18n-only RC install command and matching availability language';
     }
 }
 
