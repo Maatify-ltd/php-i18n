@@ -40,7 +40,11 @@ cat > "$qualified/CHANGELOG.md" <<EOF
 
 [$prior]: $github$prior
 EOF
-for required in LICENSE schema/schema.i18n.sql examples/01-core-wiring-and-first-translation.php; do
+for required in LICENSE schema/schema.i18n.sql schema/translation-key-preview.sql \
+    schema/migrations/2026-11-18-exact-language-writes.sql \
+    examples/01-core-wiring-and-first-translation.php examples/07-translation-key-preview.php \
+    src/Management/Service/TranslationKeyPreviewService.php; do
+    mkdir -p "$(dirname "$qualified/$required")"
     printf 'Qualified test bytes for %s\n' "$required" > "$qualified/$required"
 done
 
@@ -108,9 +112,44 @@ for stable_claim in "${stable_claims[@]}"; do
     printf '%s\n' "$live_state" > "$candidate/SECURITY.md"
 done
 
+# Exercise the archive check that RAV and PAV share.
+archive="$work/archive"
+archive_check() {
+    bash "$root/scripts/ci/check-release-archive.sh" fixture "$archive" "$qualified"
+}
+cp -R "$qualified" "$archive"
+archive_check
+for required in LICENSE docs/guides/USAGE_GUIDE.md src/Management/Service/TranslationKeyPreviewService.php; do
+    rm "$archive/$required"
+    expect_failure "fixture: missing $required" archive_check
+    cp "$qualified/$required" "$archive/$required"
+done
+for prohibited in .agents .claude AGENTS.md CLAUDE.md docs/php-engineering-standards docs/decisions vendor composer.lock; do
+    printf 'prohibited\n' > "$archive/$prohibited"
+    expect_failure "fixture: unexpected $prohibited" archive_check
+    rm "$archive/$prohibited"
+done
+# A dangling link is still a shipped path, although its target does not exist.
+for prohibited in AGENTS.md docs/php-engineering-standards; do
+    ln -s missing-target "$archive/$prohibited"
+    expect_failure "fixture: unexpected $prohibited" archive_check
+    rm "$archive/$prohibited"
+done
+for prohibited in .env auth.json src/private.key; do
+    printf 'prohibited\n' > "$archive/$prohibited"
+    expect_failure 'fixture: unexpected files' archive_check
+    rm "$archive/$prohibited"
+done
+for changed in composer.json CHANGELOG.md schema/schema.i18n.sql; do
+    printf '\nchanged\n' >> "$archive/$changed"
+    expect_failure "fixture: $changed differs from the qualified source" archive_check
+    cp "$qualified/$changed" "$archive/$changed"
+done
+archive_check
+
 # Exercise PAV's real orchestration against a test-owned release, using network
 # and Composer stand-ins only. The case does not need any repository release tag.
-cp "$root/scripts/ci/"{verify-published-artifact.sh,check-release-presentation.php} "$qualified/scripts/ci/"
+cp "$root/scripts/ci/"{verify-published-artifact.sh,verify-release-artifact.sh,check-release-archive.sh,check-release-presentation.php} "$qualified/scripts/ci/"
 git init --quiet --template='' "$qualified"
 git -C "$qualified" add --all
 GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 \
@@ -149,6 +188,12 @@ set -euo pipefail
 shim="$(cd "$(dirname "$0")/.." && pwd)"
 [[ "$1" == '--no-plugins' && "$2" == '--no-scripts' ]]
 shift 2
+if [[ "$1" == --working-dir=* ]]; then
+    [[ $# -eq 5 && "$2" == archive && "$3" == '--format=tar' && "$4" == --dir=* && "$5" == '--file=composer' ]]
+    # Stand in for a Composer archive that lost a required file through a wrong exclusion.
+    git -C "${1#*=}" archive --format=tar HEAD -- . ':(exclude)LICENSE' > "${4#*=}/composer.tar"
+    exit 0
+fi
 if [[ "$1" == '--version' ]]; then
     echo 'Fixture Composer'
     exit 0
@@ -188,6 +233,15 @@ pav() {
     TMPDIR="$work/install-tmp" PATH="$work/bin:$PATH" COMPOSER_AUTH='test-only-environment' \
         bash "$qualified/scripts/ci/verify-published-artifact.sh" "v$target" "$1"
 }
+
+# RAV's real entry point must reject a defective archive in either format.
+rav() {
+    TMPDIR="$work/install-tmp" PATH="$work/bin:$PATH" \
+        bash "$qualified/scripts/ci/verify-release-artifact.sh" "$1"
+}
+expect_failure 'composer: missing LICENSE' rav "$reference"
+grep -Fq '[release-artifact] git archive structure and tracked content passed' "$work/failure.log"
+grep -Fq "sha=$reference exit=1" "$work/failure.log"
 
 expect_registry_failure() {
     jq "$1" "$work/registry.json" > "$work/registry-response.json"
@@ -249,5 +303,19 @@ expect_failure 'Expected regular files and directories in the qualified and inst
 rm "$work/linked-content"
 touch "$work/changed-content"
 expect_failure 'README.md' pav "$reference"
+rm "$work/changed-content"
+# A dist that matches its tag is still rejected when the tag itself carries governance files.
+printf 'prohibited\n' > "$qualified/AGENTS.md"
+git -C "$qualified" add AGENTS.md
+git -C "$qualified" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    -c core.hooksPath=/dev/null commit --quiet -m 'Qualified test archive with a governance file'
+governed="$(git -C "$qualified" rev-parse HEAD)"
+git -C "$qualified" -c tag.gpgsign=false tag --force "v$target" "$governed" >/dev/null
+for record in registry installed; do
+    sed "s/$reference/$governed/g" "$work/$record.json" > "$work/$record-response.json"
+done
+expect_failure 'installed-dist: unexpected AGENTS.md' pav "$governed"
+expect_failure 'git: unexpected AGENTS.md' rav "$governed"
+grep -Fq "sha=$governed exit=1" "$work/failure.log"
 test -z "$(ls -A "$work/install-tmp")"
-printf '[release-regression] Qualification, publication transition, unique dist evidence, Composer settings, byte mismatch and cleanup verified\n'
+printf '[release-regression] Qualification, archive boundary, publication transition, unique dist evidence, Composer settings, byte mismatch and cleanup verified\n'

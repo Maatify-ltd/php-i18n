@@ -1,3 +1,11 @@
+/.agents export-ignore
+/.agents/** export-ignore
+/.claude export-ignore
+/.claude/** export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/docs/php-engineering-standards export-ignore
+/docs/php-engineering-standards/** export-ignore
 /dcos export-ignore
 /dcos/** export-ignore
 /docs/decisions export-ignore
@@ -7,3 +15,4 @@
 /tests/Fixtures/Schema/schema.rc2.i18n.sql export-ignore
 /tests/Integration/TranslationTypeMigrationTest.php export-ignore
 /tests/Integration/ExactLanguageWritesMigrationTest.php export-ignore
+/tests/Unit/PhpRuntimeSecurityGateTest.php export-ignore
