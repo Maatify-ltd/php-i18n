@@ -25,7 +25,7 @@ The other decisions of ADR-026 continue under this record:
 - The Grid uses Persistence static sort profiles, and [ADR-025](ADR-025-deterministic-translation-grid-ordering.md) governs its ordering. I18n keeps its SQL, mappings, locks, exact language identity, changed-row semantics and raw PDO gateway.
 - The [approved RC.2 cache migration](ADR-026-stable-persistence.md#approved-rc2-cache-migration) is unchanged. The [Usage Guide](../guides/USAGE_GUIDE.md) carries its instructions.
 
-The PHP requirement is decided separately in [ADR-029](ADR-029-technical-php-compatibility.md).
+The PHP requirement is decided separately in [ADR-030](ADR-030-php-interpreter-verification.md).
 
 ## Rationale
 

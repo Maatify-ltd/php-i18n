@@ -1,11 +1,12 @@
 # ADR-029 — Declare technical PHP compatibility separately from security floors
 
 - **Decision ID:** ADR-029
-- **Status:** ACTIVE
+- **Status:** SUPERSEDED
 - **Date:** 2026-12-23
 - **Decision Authority:** The Package Owner selected `^8.4` and the CI matrix on the [release roadmap](https://github.com/Maatify-ltd/php-i18n/issues/28#issuecomment-7971906637).
 - **Scope:** The Composer PHP range, the emulated Composer platform, and the PHP versions used for verification.
 - **Canonical Contract / Current Owner:** [composer.json](../../composer.json) for eligibility and [README](../../README.md#requirements) for verified support.
+- **Superseded By:** [ADR-030](ADR-030-php-interpreter-verification.md).
 
 ## Context
 
