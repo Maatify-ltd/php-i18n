@@ -35,7 +35,7 @@ SET FOREIGN_KEY_CHECKS=1;
  * - Provide structured translation key management
  * - Separate governance (scopes/domains) from identity
  * - Use additive translation rows (no column-per-language)
- * - Support Redis caching and API-first architecture
+ * - Leave caching to the Host
  *
  * Policies (documented once, here):
  * - Every table has an `id` primary key.
@@ -407,8 +407,7 @@ CREATE TABLE maa_i18n_domain_language_summary (
  * ----------------------------------------------------------
  * Purpose:
  * - Store per-key translation counters
- * - Avoid heavy JOIN/COUNT operations in list endpoints
- * - Provide fast per-key completeness metrics
+ * - Provide a stored per-key count of translated rows
  *
  * Nature:
  * - Derived data (NON-authoritative)

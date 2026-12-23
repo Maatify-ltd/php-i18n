@@ -10,16 +10,54 @@ The examples below apply to `1.0.0-rc.3`. The exact command below resolves once 
 composer require maatify/php-i18n:1.0.0-rc.3@RC
 ```
 
-If your Composer root directly requires a Persistence RC, remove that root requirement when I18n is the only consumer. If your application calls Persistence directly, update its root constraint to a compatible Stable range and verify the dependency graph.
-
-RC.3 cannot read cache entries that hold PHP-native serialized Persistence pagination results or sort-direction enums written under I18n RC.2. Handle them in one of two ways:
-
-- **Discard them:** stop the RC.2 writers and clear the affected entries before switching to RC.3. Rebuild the cache with RC.3 after the switch. Entries rebuilt by the RC.2 installation have the old format again.
-- **Keep their values:** before the switch, decode the entries with the RC.2 installation. Store pagination results as JSON and sort directions as their backing strings.
-
-This applies to the transitive Persistence RC.1 shipped with I18n RC.2 and to Hosts that used Persistence RC.2 directly. The Stable enum retains the `ASC` and `DESC` constants and backing strings, but uses the enum case names `Asc` and `Desc`. The page JSON contract is preserved. See the [Persistence Stable migration notes](https://github.com/Maatify-ltd/php-persistence/blob/v1.0.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
+For a project that already has RC.1 or RC.2, follow the [dependency upgrade](#rc3-dependency-upgrade) and the [schema upgrade](#rc3-schema-upgrade) instead of running the command as it stands.
 
 For the earlier releases, see the [`1.0.0-rc.2` guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md) or the [`1.0.0-rc.1` guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.1/docs/guides/USAGE_GUIDE.md).
+
+### RC.3 dependency upgrade
+
+RC.2 needed an exact Persistence RC in your root `composer.json`. That requirement conflicts with RC.3, and the lock file also holds the old version. Upgrade in this order:
+
+1. Change the root requirement without resolving dependencies yet. If I18n is the only consumer of Persistence, remove it:
+
+   ```bash
+   composer remove --no-update maatify/php-persistence
+   ```
+
+   If your application calls Persistence directly, move it to the Stable range instead:
+
+   ```bash
+   composer require --no-update "maatify/php-persistence:^1.1"
+   ```
+
+2. Run the RC.3 install command above with `--with-all-dependencies` (`-W`) added, so Composer can replace the locked Persistence version.
+
+Step 1 is about `maatify/php-persistence`, which only RC.2 used. For RC.1, start at step 2.
+
+RC.1 used a different package, `maatify/persistence`. It does not conflict with RC.3. If your root `composer.json` requires it, keep that requirement while other code still uses the package, and remove it once nothing does. Without a root requirement, Composer removes the package when no other dependency needs it.
+
+I18n RC.3 does not accept the old package's types, even while that package is installed. Update the types your code passes to I18n, receives from it or catches around its calls:
+
+| RC.1 type in `Maatify\Persistence` | RC.3 type in `Maatify\PhpPersistence` |
+|---|---|
+| `Pdo\Transaction\PdoTransactionRunner` | `Transaction\Repository\PdoTransactionRunner` |
+| `Pdo\Transaction\TransactionRunnerInterface` | `Transaction\Repository\TransactionRunnerInterface` |
+| `Pdo\Pagination\PageRequest` | `Pagination\Criteria\PageRequest` |
+| `Pdo\Pagination\PageResult` | `Pagination\DTO\PageResultDTO` |
+| `Pdo\Pagination\PdoPaginator` | `Pagination\Repository\PdoPaginator` |
+| `Pdo\Pagination\SortDirectionEnum` | `Pagination\Enum\SortDirectionEnum` |
+| `Exception\TransactionExecutionException` | `Transaction\Exception\TransactionExecutionException` |
+| `Exception\PaginationExecutionException` | `Pagination\Exception\PaginationExecutionException` |
+| `Exception\PersistenceException` (marker interface) | `Exception\PhpPersistenceExceptionInterface` |
+
+`PdoPaginator` matters only if you inject one into `MysqlTranslationKeyRepository` or `MysqlTranslationQueryRepository`. The exception rows apply where Persistence errors pass through I18n, such as paginated lists and the transaction runner. Scope and domain moves differ: I18n raises its own exceptions for invalid input and ordering failures there. The transaction runner around a move raises `TransactionExecutionException` only for a non-throwing `BEGIN` or `COMMIT` failure. A thrown `PDOException` propagates unchanged. See the [storage failure contract](../../I18N_PACKAGE_REFERENCE.md#63-storage-failure-contract).
+
+Do not reuse cache entries that hold PHP-native serialized Persistence pagination results or sort-direction enums written under I18n RC.1 or RC.2. RC.1 entries contain the old package's types. If that package stays installed, PHP can still decode them, but the results are not RC.3 types. Handle these entries in one of two ways:
+
+- **Discard them:** stop the old writers and clear the affected entries before switching to RC.3. Rebuild the cache with RC.3 after the switch. Entries rebuilt by the old installation have the old format again.
+- **Keep their values:** before the switch, decode the entries with the installed old version. Store pagination results as JSON and sort directions as their backing strings.
+
+This applies to the Persistence versions shipped with I18n RC.1 and RC.2 and to Hosts that used Persistence RC.2 directly. The Stable enum retains the `ASC` and `DESC` constants and backing strings, but uses the enum case names `Asc` and `Desc`. The page JSON contract is preserved. See the [Persistence Stable migration notes](https://github.com/Maatify-ltd/php-persistence/blob/v1.0.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
 
 ### RC.3 schema upgrade
 
@@ -228,6 +266,8 @@ $pdo->commit();   // or $pdo->rollBack(): both sides roll back together
 
 ## 10. Optional PHP-DI Integration
 
+**Input:** your `PDO` and clock definitions. **Public call:** `I18nBindings::createBuilder()`, or `I18nBindings::register($builder)` on your own builder. **Result:** `createBuilder()` returns a `ContainerBuilder` with the I18n bindings; `register()` adds them to your builder and returns nothing. **Boundary:** the Host installs PHP-DI, adds its definitions and calls `build()` to get the container.
+
 **Prerequisite:** `composer require php-di/php-di:^7.1` in your application (it brings `psr/container`). The Core never needs it.
 
 `I18nBindings::createBuilder()` selects the adapter and registers the bindings. If either prerequisite is absent, it throws `PhpDiUnavailableException` with error code `PHP_DI_UNAVAILABLE` before constructing a builder. Hosts with an existing PHP-DI builder can pass it to `I18nBindings::register($builder)`.
@@ -256,6 +296,8 @@ $writer = $container->get(Maatify\I18n\Management\Service\TranslationWriteServic
 | `LogicException` about a locking read | a repository locking read needs an active transaction; use the services, which open one |
 
 ## 12. Translation Key Preview
+
+**Input:** `PreviewTarget` objects with a future deadline, then the preview ID. **Public call:** `activate()`, `getActive()` and `deactivate()` on `TranslationKeyPreviewService`. **Result:** `activate()` returns a `TranslationKeyPreviewDTO`; `getActive()` returns one, or `null` for a missing, stopped or expired preview; `deactivate()` returns whether the preview existed. **Boundary:** nothing is replaced automatically. The Host authorizes the preview, calls `labelFor()` or `applyToDomain()` on the DTO, and bypasses shared caches. A DTO already loaded does not change when the preview stops or expires.
 
 Install the optional [preview schema](../../schema/translation-key-preview.sql) once on a fresh or existing installation. It adds one table without changing translation data. Create the built-in `MysqlTranslationKeyPreviewRepository` with your I18n PDO, then pass the repository and clock to `TranslationKeyPreviewService`. The same PDO lets Host-owned transactions include preview writes. The service also accepts a PDO as its first argument for RC.2 compatibility.
 

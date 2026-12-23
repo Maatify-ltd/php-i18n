@@ -24,7 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Breaking for invalid input:** scope and domain `moveToPosition()` reject a non-positive id or position with `I18nInvalidArgumentException` before storage access. RC.2 let the Persistence `InvalidOrderingOperationException` escape, so the exception type, marker interface and message change for that input. Handlers of `InvalidOrderingOperationException` or `PhpPersistenceExceptionInterface` around these calls must catch `I18nInvalidArgumentException`. Handlers of `ValidationMaatifyException` still match. Valid moves are unchanged.
 - **Breaking for older servers:** the RC.3 schema needs MySQL 8.0.17 or later for the `utf8mb4_0900_bin` collation. RC.2 declared no minimum version. Upgrade an older server before applying the schema.
 - Writes now lock rows in the new internal table `maa_i18n_language_write_locks`. A database user with per-table privileges needs `SELECT`, `INSERT` and `UPDATE` on it. Key and translation writes that maintain summaries run one at a time per database, and a Host-owned transaction holds the lock until it ends. Keep such transactions short. Reads take no lock.
-- PHP-native cached Persistence page DTOs and sort directions require migration from RC.2. Clear the affected entries before switching and rebuild them with RC.3 after the switch, or decode them with the RC.2 installation before switching and store JSON or backing strings. Page JSON and the `ASC`/`DESC` backing strings remain compatible.
+- PHP-native cached Persistence page DTOs and sort directions require migration from RC.1 and RC.2. Clear the affected entries before switching and rebuild them with RC.3 after the switch, or decode them with the installed old version before switching and store JSON or backing strings. Page JSON and the `ASC`/`DESC` backing strings remain compatible.
 
 ### Fixed
 
@@ -50,7 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - State the supported PHP-DI and `psr/container` versions for the optional adapter, and link the security policy in the Composer metadata.
 - Correct the coverage rebuild procedure after authorized manual key deletion.
 
-Existing RC installations need the [RC.3 schema upgrade](docs/guides/USAGE_GUIDE.md#rc3-schema-upgrade).
+Existing RC installations need the [RC.3 dependency upgrade](docs/guides/USAGE_GUIDE.md#rc3-dependency-upgrade) and the [RC.3 schema upgrade](docs/guides/USAGE_GUIDE.md#rc3-schema-upgrade). The exact Persistence RC that RC.2 required in the root manifest conflicts with RC.3.
 
 ## [1.0.0-rc.2] - 2026-11-14
 
@@ -81,5 +81,6 @@ Existing RC installations need the [RC.3 schema upgrade](docs/guides/USAGE_GUIDE
 - Canonical Package Reference, Usage Guide, executable examples and AI-consumer navigation (`llms.txt`).
 - Package verification: Unit and real-MySQL Integration suites, a Consumer Verification Harness, example smoke execution, and a package CI workflow.
 
+[Unreleased]: https://github.com/Maatify-ltd/php-i18n/compare/v1.0.0-rc.2...HEAD
 [1.0.0-rc.2]: https://github.com/Maatify-ltd/php-i18n/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/Maatify-ltd/php-i18n/releases/tag/v1.0.0-rc.1

@@ -8,7 +8,7 @@ Contributions may include focused bug fixes, documentation improvements, example
 
 ## Local verification
 
-Use PHP 8.4 or newer and Composer. Docker Compose v2 is required for real-MySQL verification. Install actionlint on PATH to run the workflow lint gate. The Composer audit gate requires Composer 2.10 or newer.
+Use PHP 8.4 or newer and Composer. Docker Compose v2 is required for real-MySQL verification. Install jq for the documentation gate and actionlint on PATH for the workflow lint gate. The Composer audit gate requires Composer 2.10 or newer.
 
 From the repository root:
 
