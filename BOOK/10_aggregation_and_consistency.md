@@ -37,7 +37,7 @@ Both tables are **derived**, **non-authoritative**, and **fully rebuildable** fr
 
 ### 1.2 `maa_i18n_key_stats`
 
-**Purpose:** Fast per-key translated counter to accelerate key-grid queries.
+**Purpose:** Stored per-key count of translated rows, available through `KeyStatsRepositoryInterface::getTranslatedCount()`. The management lists count translations directly and do not read this table.
 
 **Characteristics**
 

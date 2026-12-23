@@ -68,7 +68,7 @@ The exact command below resolves once `1.0.0-rc.3` is published on Packagist. On
 composer require maatify/php-i18n:1.0.0-rc.3@RC
 ```
 
-For a fresh installation, create the database objects once from [schema/schema.i18n.sql](schema/schema.i18n.sql). The file begins with `DROP TABLE IF EXISTS` for the eight tables, so never apply it over existing I18n data. For an existing RC.1 or RC.2 database, follow the [RC.3 upgrade procedure](docs/guides/USAGE_GUIDE.md#rc3-schema-upgrade).
+For a fresh installation, create the database objects once from [schema/schema.i18n.sql](schema/schema.i18n.sql). The file begins with `DROP TABLE IF EXISTS` for the eight tables, so never apply it over existing I18n data. A project that already has RC.1 or RC.2 needs extra steps: follow the [dependency upgrade](docs/guides/USAGE_GUIDE.md#rc3-dependency-upgrade) and the [schema upgrade](docs/guides/USAGE_GUIDE.md#rc3-schema-upgrade).
 
 ## Quick Usage
 
@@ -172,7 +172,7 @@ Maintained examples cover every material capability and run against a disposable
 | PHPStan level `max` (src, tests, examples, consumer harness) | enforced, zero errors, no baseline, no suppressions |
 | Unit suite (no Docker) and real-MySQL Integration suite | enforced on PHP 8.4, 8.5 and 8.6 |
 | Dependency compatibility | latest-compatible and lowest-supported resolutions both verified |
-| Consumer Verification Harness | repository-path dependency in an external Composer root, production autoload, real MySQL, two clean runs; [published RC dist and presentation results](docs/guides/PUBLISHED_ARTIFACT_VERIFICATION.md) is recorded separately |
+| Consumer Verification Harness | repository-path dependency in an external Composer root, production autoload, real MySQL, two clean runs. Results for each published RC are [recorded separately](docs/guides/PUBLISHED_ARTIFACT_VERIFICATION.md) |
 | Examples | every example smoke-executed |
 | Release artifact verification | [Archive verification procedure](docs/guides/RELEASE_ARTIFACT_VERIFICATION.md) |
 | Composer audit and platform requirements | enforced |
@@ -198,6 +198,7 @@ composer verify          # canonical Package gates on the currently resolved dep
 | Coding style (PHP CS Fixer, `@PER-CS3x0`) | `composer check:style`; `composer format` applies it | Quality |
 | Whitespace | `composer check:whitespace` | Quality |
 | Documentation consistency | `composer check:docs` | Quality |
+| Release archive verification | `bash scripts/ci/verify-release-artifact.sh <candidate-sha>`, see the [procedure](docs/guides/RELEASE_ARTIFACT_VERIFICATION.md); not part of `composer verify` | Quality |
 | Unit | `composer test:unit` | Unit (PHP 8.4, 8.5, 8.6), Dependencies |
 | Real-MySQL Integration | `composer test:integration` | Integration (PHP 8.4, 8.5, 8.6), Dependencies |
 | Examples smoke | `composer check:examples` | Examples (PHP 8.4, 8.6) |

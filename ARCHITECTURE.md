@@ -42,6 +42,10 @@ exact, nullable, Host-owned `language_code` (see the [Package Reference](I18N_PA
 *   **Purpose:** Per-key translated-row counter (Derived). Language-agnostic.
 *   **Columns:** `id` (PK), `key_id` (unique FK -> maa_i18n_keys: exactly one stats row per key), `translated_count`, `updated_at`.
 
+### `maa_i18n_language_write_locks`
+*   **Purpose:** Internal row locks that serialize writes. It holds no translation data.
+*   **Columns:** `id`: slot 0 coordinates summaries, 1 and 2 ordering, 3 to 255 language writes. See the [transaction contract](I18N_PACKAGE_REFERENCE.md#7-transactions-and-concurrency).
+
 ### Schema authority
 `schema/schema.i18n.sql` is the fresh-install schema authority for the eight core tables, an `id` primary key on each, meaningful column comments, and documented policies, including nullable translation `type` metadata. A Host deployment copy is a projection, never a second design source.
 
