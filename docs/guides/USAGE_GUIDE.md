@@ -50,7 +50,7 @@ I18n RC.3 does not accept the old package's types, even while that package is in
 | `Exception\PaginationExecutionException` | `Pagination\Exception\PaginationExecutionException` |
 | `Exception\PersistenceException` (marker interface) | `Exception\PhpPersistenceExceptionInterface` |
 
-`PdoPaginator` matters only if you inject one into `MysqlTranslationKeyRepository` or `MysqlTranslationQueryRepository`. The exception rows apply where Persistence errors pass through I18n, such as paginated lists and the transaction runner. Scope and domain moves differ: I18n raises its own exceptions for invalid input and ordering failures there, while a begin or commit failure still raises `TransactionExecutionException`. See the [storage failure contract](../../I18N_PACKAGE_REFERENCE.md#63-storage-failure-contract).
+`PdoPaginator` matters only if you inject one into `MysqlTranslationKeyRepository` or `MysqlTranslationQueryRepository`. The exception rows apply where Persistence errors pass through I18n, such as paginated lists and the transaction runner. Scope and domain moves differ: I18n raises its own exceptions for invalid input and ordering failures there. The transaction runner around a move raises `TransactionExecutionException` only for a non-throwing `BEGIN` or `COMMIT` failure. A thrown `PDOException` propagates unchanged. See the [storage failure contract](../../I18N_PACKAGE_REFERENCE.md#63-storage-failure-contract).
 
 Do not reuse cache entries that hold PHP-native serialized Persistence pagination results or sort-direction enums written under I18n RC.1 or RC.2. RC.1 entries contain the old package's types. If that package stays installed, PHP can still decode them, but the results are not RC.3 types. Handle these entries in one of two ways:
 
