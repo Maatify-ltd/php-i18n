@@ -1,6 +1,6 @@
 # Published Artifact Verification
 
-After an exact RC becomes externally available, run verification with PHP, Composer, Git, curl, tar, diff, and jq on a trusted executable search path. Obtain the qualified SHA and the accepted evidence file from the retained [Release Artifact Verification](RELEASE_ARTIFACT_VERIFICATION.md#evidence-and-acceptance) record, independently of the local release tag.
+After an exact RC becomes externally available, run verification with PHP, Composer, Git, curl, tar, diff, and jq on a trusted executable search path. Obtain the qualified SHA, the accepted evidence file and its recorded SHA-256 from the retained [Release Artifact Verification](RELEASE_ARTIFACT_VERIFICATION.md#evidence-and-acceptance) record, independently of the local release tag.
 
 For the published RC.2 and its historical exact Persistence RC allowance:
 
@@ -8,13 +8,13 @@ For the published RC.2 and its historical exact Persistence RC allowance:
 bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.2 2b449274e4017ea3a1be98feaf00639daeadbc6b
 ```
 
-For RC.3, pass the independently recorded qualified SHA and the accepted evidence file after publication:
+For RC.3, pass the independently recorded qualified SHA, the accepted evidence file and its SHA-256 from the work record after publication:
 
 ```bash
-bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.3 <qualified-sha> <accepted-evidence-file>
+bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.3 <qualified-sha> <accepted-evidence-file> <accepted-evidence-sha256>
 ```
 
-RC.1 and RC.2 take no evidence file because they were qualified before it existed. From RC.3 onward, the verifier checks the target, the SHA, every mechanical result and every Lead verdict before it contacts Packagist. It also recomputes the Git archive hashes. Packagist serves the GitHub archive of the tag, so the Git archive is the qualified representation, whatever the installation returns.
+RC.1 and RC.2 take no evidence file because they were qualified before it existed. From RC.3 onward, the verifier checks the file against its recorded SHA-256, then the target, the SHA, every mechanical result and every Lead verdict before it contacts Packagist. It also recomputes the Git archive hashes. Packagist serves the GitHub archive of the tag, so the Git archive is the qualified representation, whatever the installation returns.
 
 The clean consumer requests I18n with `@RC` and resolves Persistence within the Stable `^1.1` dependency range. The only special case is the earlier release that records an exact Persistence RC constraint.
 
@@ -33,7 +33,7 @@ A failed run reports `publication-integrity=NOT-PASS` with one cause:
 | `evidence` | The tag, SHA or accepted evidence is missing or inconsistent | Recover the retained evidence. Do not create a new acceptance for the published version |
 | `channel` | The qualified content is intact, but Packagist metadata or the installed dist differs | Correct the channel and run the verification again |
 | `content` | The published content itself is defective | Prepare a new exact release |
-| `undetermined` | The cause is not known, for example after a network or installation failure | Investigate. The result stays NOT PASS |
+| `undetermined` | The cause is not known, for example after a network or installation failure, or when a check itself could not run | Investigate. The result stays NOT PASS |
 
 ## Recorded result for v1.0.0-rc.2
 

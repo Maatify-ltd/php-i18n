@@ -10,13 +10,14 @@ package=maatify/php-i18n
 tag="${1:-}"
 reference="${2:-}"
 evidence="${3:-}"
+evidence_sha256="${4:-}"
 # RC.1 and RC.2 were qualified before evidence files existed.
 historical=false
 if [[ "$tag" == 'v1.0.0-rc.1' || "$tag" == 'v1.0.0-rc.2' ]]; then
     historical=true
 fi
-if [[ $# -lt 2 || $# -gt 3 || ! "$tag" =~ ^v1\.0\.0-rc\.[1-9][0-9]*$ || ! "$reference" =~ ^[0-9a-f]{40}$ ]]; then
-    echo 'Usage: bash scripts/ci/verify-published-artifact.sh <published-tag> <qualified-sha> <accepted-evidence-file>' >&2
+if [[ $# -lt 2 || $# -gt 4 || ! "$tag" =~ ^v1\.0\.0-rc\.[1-9][0-9]*$ || ! "$reference" =~ ^[0-9a-f]{40}$ ]]; then
+    echo 'Usage: bash scripts/ci/verify-published-artifact.sh <published-tag> <qualified-sha> <accepted-evidence-file> <accepted-evidence-sha256>' >&2
     exit 2
 fi
 root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -32,6 +33,15 @@ fail() {
     cause="$1"
     printf '[published-artifact] %s\n' "$2" >&2
     exit 1
+}
+# Use a cause only for the exit statuses that prove it. Any other status is a failure of the
+# check itself, for example a read error or a missing tool.
+judge() {
+    local status="$1" proven="$2"
+    if [[ " $proven " == *" $status "* ]]; then
+        fail "$3" "$4"
+    fi
+    fail undetermined "A check could not run (status $status): $4"
 }
 
 work="$(mktemp -d)"
@@ -62,12 +72,13 @@ tar -xf "$work/expected.tar" -C "$work/expected"
 # Packagist serves the GitHub archive of the tag, so the Git archive is the qualified
 # representation. It is fixed here, before anything is installed.
 if [[ "$historical" == false ]]; then
-    php "$work/expected/scripts/ci/release-evidence.php" verify "$evidence" "${tag#v}" "$reference" "$work/expected" \
-        || fail evidence 'The retained Release Artifact Verification evidence is missing or inconsistent'
+    php "$work/expected/scripts/ci/release-evidence.php" verify "$evidence" "$evidence_sha256" "${tag#v}" "$reference" "$work/expected" \
+        || judge "$?" 1 evidence 'The retained Release Artifact Verification evidence is missing or inconsistent'
 fi
 curl -qfsS "https://repo.packagist.org/p2/$package.json" > "$work/registry.json"
 normalized_version="1.0.0.0-RC${tag##*.}"
-if ! jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normalized_version" --arg ref "$reference" '
+# jq exits with 1 or 4 when it evaluates the metadata and finds no matching record.
+jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normalized_version" --arg ref "$reference" '
   select(length == 1)
   | .[0] as $response
   | $response.packages[$package]
@@ -84,9 +95,8 @@ if ! jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normali
   | select(.source.reference == $ref and .dist.reference == $ref)
   | select((.dist.type | type == "string" and length > 0) and (.dist.url | type == "string" and length > 0))
   | {name, version, source, dist}
-' "$work/registry.json" > "$work/resolved-release.json"; then
-    fail channel 'Expected one exact Packagist release record with the qualified source and dist references'
-fi
+' "$work/registry.json" > "$work/resolved-release.json" \
+    || judge "$?" '1 4' channel 'Expected one exact Packagist release record with the qualified source and dist references'
 
 isolated_composer() {
     env -i "PATH=$PATH" "HOME=$work/home" "COMPOSER_HOME=$work/composer-home" \
@@ -137,7 +147,7 @@ printf '[published-artifact] exact requirements: %s\n' "${requirements[*]}"
 isolated_composer require "${requirements[@]}" "$install_preference" --no-interaction \
     > "$work/composer-install.log" 2>&1 || { cat "$work/composer-install.log" >&2; exit 1; }
 
-if ! jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normalized_version" \
+jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normalized_version" \
     --slurpfile registry "$work/resolved-release.json" '
   select(length == 1)
   | .[0].packages
@@ -148,9 +158,8 @@ if ! jq -es --arg package "$package" --arg tag "$tag" --arg normalized "$normali
   | select(."installation-source" == "dist" and ."install-path" == "../maatify/php-i18n")
   | select(.source == $registry[0].source and .dist == $registry[0].dist)
   | {name, version, "installation-source", "install-path", source, dist}
-' vendor/composer/installed.json; then
-    fail channel 'Installed I18n does not match the exact Packagist dist and reference'
-fi
+' vendor/composer/installed.json \
+    || judge "$?" '1 4' channel 'Installed I18n does not match the exact Packagist dist and reference'
 
 if [[ -n "$constraint" ]]; then
     if ! jq -e --arg expected "$persistence_version" '
@@ -167,11 +176,12 @@ if [[ -n "$constraint" ]]; then
 fi
 
 installed="$work/consumer/vendor/maatify/php-i18n"
-if ! special_path="$(find "$work/expected" "$installed" ! -type d ! -type f -print -quit)" \
-    || [[ -n "$special_path" ]]; then
-    fail channel 'Expected regular files and directories in the qualified and installed artifacts'
-fi
-diff -qr "$work/expected" "$installed" || fail channel 'The installed dist differs from the qualified archive'
+regular='Expected regular files and directories in the'
+special_path="$(find "$work/expected" ! -type d ! -type f -print -quit)" || judge "$?" '' content "$regular qualified artifact"
+[[ -z "$special_path" ]] || fail content "$regular qualified artifact"
+special_path="$(find "$installed" ! -type d ! -type f -print -quit)" || judge "$?" '' channel "$regular installed artifact"
+[[ -z "$special_path" ]] || fail channel "$regular installed artifact"
+diff -qr "$work/expected" "$installed" || judge "$?" 1 channel 'The installed dist differs from the qualified archive'
 for file in composer.json README.md LICENSE CHANGELOG.md SECURITY.md \
     I18N_PACKAGE_REFERENCE.md docs/guides/USAGE_GUIDE.md llms.txt \
     schema/schema.i18n.sql examples/01-core-wiring-and-first-translation.php; do
@@ -185,7 +195,11 @@ fi
 php -r 'require "vendor/autoload.php"; exit(class_exists(Maatify\I18n\Consumer\Service\TranslationReadService::class) ? 0 : 1);'
 # RC.1 and RC.2 predate this boundary, and their published files cannot change.
 if [[ "$historical" == false ]]; then
-    bash "$work/expected/scripts/ci/check-release-archive.sh" installed-dist "$installed" "$work/expected" \
-        || fail content 'The published content breaks the distribution boundary'
+    # The full tree shows files that the archive itself should have contained.
+    mkdir "$work/source"
+    GIT_INDEX_FILE="$work/index" git -C "$root" read-tree "$reference"
+    GIT_INDEX_FILE="$work/index" git -C "$root" checkout-index --all --prefix="$work/source/"
+    bash "$work/expected/scripts/ci/check-release-archive.sh" installed-dist "$installed" "$work/source" \
+        || judge "$?" 1 content 'The published content breaks the distribution boundary'
 fi
 printf '[published-artifact] Verified package metadata, required files, complete content and production autoload at %s\n' "$reference"

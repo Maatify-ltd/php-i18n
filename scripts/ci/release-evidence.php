@@ -6,10 +6,12 @@
  *   create <target> <sha> <git-artifact> <composer-artifact>
  *       Print the evidence. RAV calls it only after every mechanical check has passed.
  *   accept <evidence-file> <record-url> <RP-ID=pass|fail>...
- *       Print the evidence with the Lead's semantic verdicts. The Lead makes the judgment;
- *       this command only records it and binds it to the verified content.
- *   verify <evidence-file> <target> <sha> <git-artifact>
- *       Check that accepted evidence is complete and describes this artifact.
+ *       Print complete evidence with the Lead's semantic verdicts. The Lead makes the
+ *       judgment; this command only records it.
+ *   verify <accepted-file> <accepted-file-sha256> <target> <sha> <git-artifact>
+ *       Check that the file is the one the Lead accepted, is complete, and describes this
+ *       artifact. The expected SHA-256 comes from the work record, not from the file, so no
+ *       verdict, link or hash can change after acceptance.
  *
  * Artifacts are extracted directories. Content hashes cover every path and its bytes, so the
  * same commit always gives the same evidence. Composer puts build times in its tar file, so
@@ -42,13 +44,6 @@ $encode = static fn(array $evidence): string => json_encode(
     $evidence,
     JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
 ) . "\n";
-
-/** Bind an acceptance to everything that RAV recorded. */
-$fingerprint = static function (array $evidence) use ($encode): string {
-    unset($evidence['acceptance']);
-
-    return hash('sha256', $encode($evidence));
-};
 
 $content = static function (string $directory) use ($fail): array {
     if (!is_dir($directory)) {
@@ -85,6 +80,38 @@ $read = static function (string $file) use ($fail): array {
     return is_array($evidence) ? $evidence : $fail('Evidence file is missing or is not a JSON object: ' . $file);
 };
 
+/** Check everything that RAV must have recorded, for both archives. */
+$requireComplete = static function (array $evidence) use ($fail): void {
+    $isHash = static fn(mixed $value): bool => is_string($value) && preg_match('/^[0-9a-f]{64}$/D', $value) === 1;
+    if (($evidence['package'] ?? null) !== PACKAGE) {
+        $fail('Evidence package does not match ' . PACKAGE);
+    }
+    if (!is_string($evidence['target'] ?? null) || $evidence['target'] === ''
+        || !is_string($evidence['sha'] ?? null) || preg_match('/^[0-9a-f]{40}$/D', $evidence['sha']) !== 1) {
+        $fail('Evidence has no exact target and SHA');
+    }
+    foreach (MECHANICAL as $obligation) {
+        if (($evidence['mechanical'][$obligation] ?? null) !== 'pass') {
+            $fail("Evidence has no passing mechanical result for $obligation");
+        }
+    }
+    foreach (['git', 'composer'] as $archive) {
+        $recorded = $evidence['archives'][$archive] ?? null;
+        $files = is_array($recorded) ? ($recorded['release_files'] ?? null) : null;
+        if (!is_array($files) || array_keys($files) !== RELEASE_FILES
+            || !is_int($recorded['files'] ?? null) || $recorded['files'] < count(RELEASE_FILES)
+            || !$isHash($recorded['content_sha256'] ?? null) || !array_all($files, $isHash)) {
+            $fail("Evidence for the $archive archive is incomplete");
+        }
+    }
+    // The archives may differ in other files, but both carry the same release-facing bytes.
+    foreach (RELEASE_FILES as $path) {
+        if ($evidence['archives']['git']['release_files'][$path] !== $evidence['archives']['composer']['release_files'][$path]) {
+            $fail("Evidence has different hashes for $path in the two archives");
+        }
+    }
+};
+
 $command = $argv[1] ?? '';
 $arguments = array_slice($argv, 2);
 
@@ -103,6 +130,10 @@ if ($command === 'create' && count($arguments) === 4) {
 
 if ($command === 'accept' && count($arguments) >= 2) {
     $evidence = $read($arguments[0]);
+    $requireComplete($evidence);
+    if (!array_key_exists('acceptance', $evidence) || $evidence['acceptance'] !== null) {
+        $fail('Expected new evidence without a recorded acceptance');
+    }
     if (!str_starts_with($arguments[1], 'https://')) {
         $fail('The acceptance record must be an https URL');
     }
@@ -119,41 +150,28 @@ if ($command === 'accept' && count($arguments) >= 2) {
     if ($missing !== []) {
         $fail('Missing semantic verdicts: ' . implode(', ', $missing));
     }
-    $evidence['acceptance'] = [
-        'record' => $arguments[1],
-        'evidence_sha256' => $fingerprint($evidence),
-        'semantic' => $verdicts,
-    ];
-    echo $encode($evidence);
+    $evidence['acceptance'] = ['record' => $arguments[1], 'semantic' => $verdicts];
+    $accepted = $encode($evidence);
+    echo $accepted;
+    fwrite(STDERR, '[release-evidence] Record this SHA-256 of the accepted file: ' . hash('sha256', $accepted) . "\n");
     exit(0);
 }
 
-if ($command === 'verify' && count($arguments) === 4) {
-    [$file, $target, $sha, $git] = $arguments;
+if ($command === 'verify' && count($arguments) === 5) {
+    [$file, $recordedHash, $target, $sha, $git] = $arguments;
     $evidence = $read($file);
-    foreach (['package' => PACKAGE, 'target' => $target, 'sha' => $sha] as $field => $expected) {
-        if (($evidence[$field] ?? null) !== $expected) {
+    if (hash_file('sha256', $file) !== $recordedHash) {
+        $fail('The accepted file does not match the SHA-256 in the work record');
+    }
+    $requireComplete($evidence);
+    foreach (['target' => $target, 'sha' => $sha] as $field => $expected) {
+        if ($evidence[$field] !== $expected) {
             $fail("Evidence $field does not match $expected");
-        }
-    }
-    foreach (MECHANICAL as $obligation) {
-        if (($evidence['mechanical'][$obligation] ?? null) !== 'pass') {
-            $fail("Evidence has no passing mechanical result for $obligation");
-        }
-    }
-    foreach (['git', 'composer'] as $archive) {
-        $recorded = $evidence['archives'][$archive] ?? null;
-        if (!is_array($recorded) || preg_match('/^[0-9a-f]{64}$/D', (string) ($recorded['content_sha256'] ?? '')) !== 1
-            || array_keys((array) ($recorded['release_files'] ?? [])) !== RELEASE_FILES) {
-            $fail("Evidence for the $archive archive is incomplete");
         }
     }
     $acceptance = $evidence['acceptance'] ?? null;
     if (!is_array($acceptance) || !str_starts_with((string) ($acceptance['record'] ?? ''), 'https://')) {
         $fail('Evidence has no Lead acceptance');
-    }
-    if (($acceptance['evidence_sha256'] ?? null) !== $fingerprint($evidence)) {
-        $fail('The Lead acceptance does not match the recorded evidence');
     }
     foreach (SEMANTIC as $obligation) {
         if (($acceptance['semantic'][$obligation] ?? null) !== 'pass') {

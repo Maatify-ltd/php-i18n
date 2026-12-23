@@ -8,7 +8,7 @@ bash scripts/ci/verify-release-artifact.sh <candidate-sha>
 
 The script uses a clean checkout of the selected commit, builds Git and Composer archives, checks the extracted files, and records the target, full SHA, and exit status. The Quality job runs the same procedure on its exact checkout. For a pull request, that is the GitHub integration commit containing the proposed changes and their current base. For a push to `main`, it is the pushed commit. The log retains the SHA and result. The script also adds synthetic credential, dependency, and development files to its disposable checkout and verifies that the resulting Composer archive matches the clean archive.
 
-[check-release-archive.sh](../../scripts/ci/check-release-archive.sh) holds the required files, the prohibited files and the byte comparison for each extracted archive. The prohibited files include the assets that only govern development of this repository, such as agent instructions and pinned standards copies. They stay in Git and are excluded from both archives through `.gitattributes` and `composer.json`. `scripts/ci/test-release-verification.sh` covers the rejection cases and runs with `composer check:docs`.
+[check-release-archive.sh](../../scripts/ci/check-release-archive.sh) checks each extracted archive. It derives the required files from the candidate source: all runtime files, examples, schema files and documents, except the approved exclusions. Each one must be present with the same bytes, and relative links in the shipped documents must resolve. It also rejects prohibited files. The prohibited files include the assets that only govern development of this repository, such as agent instructions and pinned standards copies. They stay in Git and are excluded from both archives through `.gitattributes` and `composer.json`. `scripts/ci/test-release-verification.sh` covers the rejection cases and runs with `composer check:docs`.
 
 The verifier runs the qualification-mode presentation check against both archives. The checkout documentation check also accepts a consistently recorded publication state, which requires separate external confirmation.
 
@@ -21,7 +21,7 @@ A failed check names its obligation. The identifiers come from Library Presentat
 | Obligation | Mechanical check (`A`) | Lead review (`B`) |
 | --- | --- | --- |
 | `RP-MANIFEST` | `check-release-presentation.php`: package name, no conflicting version, Persistence range | — |
-| `RP-FILES` | `check-release-archive.sh`: required files in both archives | — |
+| `RP-FILES` | `check-release-archive.sh`: required files and relative links in both archives | — |
 | `RP-DIST` | `check-release-archive.sh`: prohibited files and equality with the candidate bytes. The local-file fixtures cover Composer exclusions | — |
 | `RP-CL-STRUCT` | `check-release-presentation.php`: one undated target section in its required position | — |
 | `RP-ID-TARGET` | `check-release-presentation.php`: artifact identity statements | The documents identify only this target as the artifact |
@@ -49,7 +49,7 @@ php scripts/ci/release-evidence.php accept release-evidence.json <acceptance-rec
     RP-NO-FALSE-PUB=pass RP-TIME-SCOPE=pass RP-CL-SEMANTIC=pass > accepted-evidence.json
 ```
 
-Attach the accepted file to the work record and do not commit it, because a commit would change the candidate SHA. Any content change needs a new run and a new acceptance. Published Artifact Verification requires this file.
+The command prints the SHA-256 of the accepted file. Add that value to the same work record and attach the file. Published Artifact Verification compares the file with that recorded value, so a later change to a verdict, link or hash is rejected. Do not commit the file, because a commit would change the candidate SHA. Any content change needs a new run and a new acceptance. Published Artifact Verification requires this file.
 
 ## After publication
 

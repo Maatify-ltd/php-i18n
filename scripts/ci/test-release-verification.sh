@@ -43,7 +43,7 @@ EOF
 for required in LICENSE schema/schema.i18n.sql schema/translation-key-preview.sql \
     schema/migrations/2026-11-18-exact-language-writes.sql \
     examples/01-core-wiring-and-first-translation.php examples/07-translation-key-preview.php \
-    src/Management/Service/TranslationKeyPreviewService.php; do
+    src/Management/Service/TranslationKeyPreviewService.php src/ValueObject/LanguageCode.php; do
     mkdir -p "$(dirname "$qualified/$required")"
     printf 'Qualified test bytes for %s\n' "$required" > "$qualified/$required"
 done
@@ -118,8 +118,11 @@ archive_check() {
     bash "$root/scripts/ci/check-release-archive.sh" fixture "$archive" "$qualified"
 }
 cp -R "$qualified" "$archive"
+cp "$qualified/llms.txt" "$candidate/llms.txt.qualified"
 archive_check
-for required in LICENSE docs/guides/USAGE_GUIDE.md src/Management/Service/TranslationKeyPreviewService.php; do
+# The last two are required only because the qualified source contains them.
+for required in LICENSE docs/guides/USAGE_GUIDE.md \
+    src/ValueObject/LanguageCode.php examples/01-core-wiring-and-first-translation.php; do
     rm "$archive/$required"
     expect_failure "fixture: missing $required" archive_check
     cp "$qualified/$required" "$archive/$required"
@@ -144,6 +147,14 @@ for changed in composer.json CHANGELOG.md schema/schema.i18n.sql; do
     printf '\nchanged\n' >> "$archive/$changed"
     expect_failure "fixture: $changed differs from the qualified source" archive_check
     cp "$qualified/$changed" "$archive/$changed"
+done
+# A link to a file that is not shipped, in a document that is otherwise identical.
+for tree in "$archive" "$qualified"; do
+    printf '\n[Decisions](docs/decisions/INDEX.md)\n' >> "$tree/llms.txt"
+done
+expect_failure 'llms.txt links to docs/decisions/INDEX.md, which is not shipped' archive_check
+for tree in "$archive" "$qualified"; do
+    cp "$candidate/llms.txt.qualified" "$tree/llms.txt"
 done
 archive_check
 
@@ -235,11 +246,19 @@ if [[ -f "$shim/linked-content" ]]; then
     ln -s "$shim/matching-readme.md" vendor/maatify/php-i18n/README.md
 fi
 SH
-chmod +x "$work/bin/curl" "$work/bin/composer"
+# Stand in for a comparison tool that fails instead of finding a difference.
+for tool in diff find; do
+    printf '#!/usr/bin/env bash\nif [[ -f "%s/broken-%s" ]]; then exit 2; fi\nexec "%s" "$@"\n' \
+        "$work" "$tool" "$(command -v "$tool")" > "$work/bin/$tool"
+done
+chmod +x "$work/bin/"*
 
 pav() {
     TMPDIR="$work/install-tmp" PATH="$work/bin:$PATH" COMPOSER_AUTH='test-only-environment' \
-        bash "$qualified/scripts/ci/verify-published-artifact.sh" "v$target" "$1" "${2-$accepted}"
+        bash "$qualified/scripts/ci/verify-published-artifact.sh" "v$target" "$1" "${2-$accepted}" "${3-$(sha256 "${2-$accepted}")}"
+}
+sha256() {
+    "$php_bin" -r 'echo is_file($argv[1]) ? hash_file("sha256", $argv[1]) : "";' "$1"
 }
 
 # RAV's real entry point must reject a defective archive in either format.
@@ -274,7 +293,7 @@ expect_failure 'The acceptance record must be an https URL' evidence accept "$wo
 
 # PAV rejects incomplete, failing or mismatched evidence before it contacts the channel.
 expect_evidence_failure() {
-    expect_failure "$1" pav "$reference" "$2"
+    expect_failure "$1" pav "$reference" "$2" "${3-$(sha256 "$2")}"
     grep -Fq 'publication-integrity=NOT-PASS cause=evidence' "$work/failure.log"
     if grep -Fq 'Fixture Composer' "$work/failure.log"; then
         printf '[release-regression] Invalid evidence reached the distribution channel\n' >&2
@@ -294,9 +313,28 @@ changed_evidence '.target = "1.0.0-rc.4"' 'Evidence target does not match'
 changed_evidence '.sha = "0123456789012345678901234567890123456789"' 'Evidence sha does not match'
 changed_evidence 'del(.mechanical["RP-DIST"])' 'no passing mechanical result for RP-DIST'
 changed_evidence 'del(.archives.composer)' 'Evidence for the composer archive is incomplete'
-changed_evidence '.archives.git.release_files["README.md"] = "0"' 'acceptance does not match the recorded evidence'
+
+# An edit after acceptance fails against the SHA-256 in the work record.
+recorded_failure="$work/recorded-failure.json"
+evidence accept "$work/evidence.json" "$acceptance_record" "${verdicts[@]:0:5}" RP-CL-SEMANTIC=fail > "$recorded_failure"
+jq --indent 4 '.acceptance.semantic["RP-CL-SEMANTIC"] = "pass"' "$recorded_failure" > "$work/changed-evidence.json"
+expect_evidence_failure 'does not match the SHA-256 in the work record' "$work/changed-evidence.json" "$(sha256 "$recorded_failure")"
+jq --indent 4 '.acceptance.record = "https://example.invalid/other"' "$accepted" > "$work/changed-evidence.json"
+expect_evidence_failure 'does not match the SHA-256 in the work record' "$work/changed-evidence.json" "$(sha256 "$accepted")"
+expect_failure 'without a recorded acceptance' evidence accept "$recorded_failure" "$acceptance_record" "${verdicts[@]}"
+
+# Incomplete or contradictory archive evidence fails both before acceptance and in PAV.
+unacceptable_evidence() {
+    jq "$1" "$work/evidence.json" > "$work/changed-evidence.json"
+    expect_failure "$2" evidence accept "$work/changed-evidence.json" "$acceptance_record" "${verdicts[@]}"
+    changed_evidence "$1" "$2"
+}
+unacceptable_evidence 'del(.archives.composer.files)' 'Evidence for the composer archive is incomplete'
+unacceptable_evidence '.archives.composer.release_files["README.md"] = "0"' 'Evidence for the composer archive is incomplete'
+unacceptable_evidence '.archives.composer.release_files["README.md"] = ("a" * 64)' \
+    'different hashes for README.md in the two archives'
 # Accepting altered hashes does not help, because PAV recomputes them from the qualified SHA.
-jq '.archives.git.release_files["README.md"] = "0"' "$work/evidence.json" > "$work/altered.json"
+jq '.archives[].release_files["README.md"] = ("a" * 64)' "$work/evidence.json" > "$work/altered.json"
 evidence accept "$work/altered.json" "$acceptance_record" "${verdicts[@]}" > "$work/changed-evidence.json"
 expect_evidence_failure 'differs from the qualified Git archive' "$work/changed-evidence.json"
 
@@ -361,12 +399,18 @@ expect_installed_failure '.packages[0].version_normalized = "1.0.0.0-RC2"' "$ins
 expect_installed_failure '.packages[1].version = "v1.0.0"' 'Expected one installed eligible Persistence record' undetermined
 expect_installed_failure '.packages += [.packages[1] | .version = "v1.1.1"]' 'Expected one installed eligible Persistence record' undetermined
 touch "$work/linked-content"
-expect_failure 'Expected regular files and directories in the qualified and installed artifacts' pav "$reference"
+expect_failure 'Expected regular files and directories in the installed artifact' pav "$reference"
 rm "$work/linked-content"
 touch "$work/changed-content"
 expect_failure 'The installed dist differs from the qualified archive' pav "$reference"
 grep -Fq 'cause=channel' "$work/failure.log"
 rm "$work/changed-content"
+for tool in diff find; do
+    touch "$work/broken-$tool"
+    expect_failure 'A check could not run (status 2)' pav "$reference"
+    grep -Fq 'cause=undetermined' "$work/failure.log"
+    rm "$work/broken-$tool"
+done
 touch "$work/failed-download"
 expect_failure 'Fixture download failure' pav "$reference"
 grep -Fq 'cause=undetermined' "$work/failure.log"
