@@ -248,7 +248,7 @@ fi
 SH
 # Stand in for a comparison tool that fails instead of finding a difference.
 for tool in diff find; do
-    printf '#!/usr/bin/env bash\nif [[ -f "%s/broken-%s" ]]; then exit 2; fi\nexec "%s" "$@"\n' \
+    printf '#!/usr/bin/env bash\nif [[ -f "%s/broken-%s" || "$1" == "${BROKEN_SUBTREE:-none}" ]]; then exit 2; fi\nexec "%s" "$@"\n' \
         "$work" "$tool" "$(command -v "$tool")" > "$work/bin/$tool"
 done
 chmod +x "$work/bin/"*
@@ -411,6 +411,16 @@ for tool in diff find; do
     grep -Fq 'cause=undetermined' "$work/failure.log"
     rm "$work/broken-$tool"
 done
+# Only one part of the source listing fails. The rest must not pass as a complete list.
+rm "$archive/src/ValueObject/LanguageCode.php"
+expect_failure 'fixture: missing src/ValueObject/LanguageCode.php' archive_check
+for subtree in . src schema; do
+    BROKEN_SUBTREE="$subtree" PATH="$work/bin:$PATH" \
+        expect_failure 'fixture: the check could not run: cannot list the qualified source' archive_check
+done
+cp "$qualified/src/ValueObject/LanguageCode.php" "$archive/src/ValueObject/LanguageCode.php"
+BROKEN_SUBTREE=src expect_failure 'cannot list the qualified source' pav "$reference"
+grep -Fq 'cause=undetermined' "$work/failure.log"
 touch "$work/failed-download"
 expect_failure 'Fixture download failure' pav "$reference"
 grep -Fq 'cause=undetermined' "$work/failure.log"

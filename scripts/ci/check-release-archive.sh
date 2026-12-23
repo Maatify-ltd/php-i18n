@@ -44,14 +44,19 @@ required=(composer.json README.md CHANGELOG.md SECURITY.md LICENSE llms.txt
     schema/schema.i18n.sql schema/translation-key-preview.sql schema/migrations/2026-11-18-exact-language-writes.sql
     src/Management/Service/TranslationKeyPreviewService.php)
 # The source decides the rest: all runtime files, examples, schema files and documents.
-listing="$(cd "${source}" && {
-    find . -maxdepth 1 -type f -name '*.md'
+# errexit does not apply inside this substitution, so every step stops it explicitly.
+# Otherwise a partial listing would drop requirements and pass.
+listing="$(
+    cd "${source}" || exit 1
+    find . -maxdepth 1 -type f -name '*.md' || exit 1
     for directory in src examples schema docs BOOK; do
-        [[ ! -d "${directory}" ]] || find "${directory}" -type f
+        [[ ! -d "${directory}" ]] || find "${directory}" -type f || exit 1
     done
-})" || unable 'cannot list the qualified source'
+)" || unable 'cannot list the qualified source'
+known="$(printf '\n%s' "${required[@]}")"$'\n'
 while IFS= read -r file; do
     file="${file#./}"
+    [[ "${known}" != *$'\n'"${file}"$'\n'* ]] || continue
     for path in "${excluded[@]}"; do
         [[ "${file}" != "${path}" && "${file}" != "${path}/"* ]] || continue 2
     done
