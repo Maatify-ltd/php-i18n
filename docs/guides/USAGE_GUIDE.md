@@ -32,9 +32,11 @@ RC.2 needed an exact Persistence RC in your root `composer.json`. That requireme
 
 2. Run the RC.3 install command above with `--with-all-dependencies` (`-W`) added, so Composer can replace the locked Persistence version.
 
-RC.1 did not need a root Persistence requirement. Without one, start at step 2.
+Step 1 is about `maatify/php-persistence`, which only RC.2 used. For RC.1, start at step 2.
 
-RC.1 used the older `maatify/persistence` package, which Composer removes when nothing else requires it. Update these imports in code written for RC.1. Constructor arguments, property names and page JSON are unchanged:
+RC.1 used a different package, `maatify/persistence`. It does not conflict with RC.3. If your root `composer.json` requires it, keep that requirement while other code still uses the package, and remove it once nothing does. Without a root requirement, Composer removes the package when no other dependency needs it.
+
+I18n RC.3 does not accept the old package's types, even while that package is installed. Update the types your code passes to I18n, receives from it or catches around its calls:
 
 | RC.1 type in `Maatify\Persistence` | RC.3 type in `Maatify\PhpPersistence` |
 |---|---|
@@ -42,10 +44,15 @@ RC.1 used the older `maatify/persistence` package, which Composer removes when n
 | `Pdo\Transaction\TransactionRunnerInterface` | `Transaction\Repository\TransactionRunnerInterface` |
 | `Pdo\Pagination\PageRequest` | `Pagination\Criteria\PageRequest` |
 | `Pdo\Pagination\PageResult` | `Pagination\DTO\PageResultDTO` |
+| `Pdo\Pagination\PdoPaginator` | `Pagination\Repository\PdoPaginator` |
 | `Pdo\Pagination\SortDirectionEnum` | `Pagination\Enum\SortDirectionEnum` |
 | `Exception\TransactionExecutionException` | `Transaction\Exception\TransactionExecutionException` |
+| `Exception\PaginationExecutionException` | `Pagination\Exception\PaginationExecutionException` |
+| `Exception\PersistenceException` (marker interface) | `Exception\PhpPersistenceExceptionInterface` |
 
-RC.3 cannot read cache entries that hold PHP-native serialized Persistence pagination results or sort-direction enums written under I18n RC.1 or RC.2. Handle them in one of two ways:
+`PdoPaginator` matters only if you inject one into `MysqlTranslationKeyRepository` or `MysqlTranslationQueryRepository`. The exception rows apply where Persistence errors pass through I18n, such as paginated lists and the transaction runner. Scope and domain moves differ: I18n raises its own exceptions for invalid input and ordering failures there, while a begin or commit failure still raises `TransactionExecutionException`. See the [storage failure contract](../../I18N_PACKAGE_REFERENCE.md#63-storage-failure-contract).
+
+Do not reuse cache entries that hold PHP-native serialized Persistence pagination results or sort-direction enums written under I18n RC.1 or RC.2. RC.1 entries contain the old package's types. If that package stays installed, PHP can still decode them, but the results are not RC.3 types. Handle these entries in one of two ways:
 
 - **Discard them:** stop the old writers and clear the affected entries before switching to RC.3. Rebuild the cache with RC.3 after the switch. Entries rebuilt by the old installation have the old format again.
 - **Keep their values:** before the switch, decode the entries with the installed old version. Store pagination results as JSON and sort directions as their backing strings.
@@ -259,7 +266,7 @@ $pdo->commit();   // or $pdo->rollBack(): both sides roll back together
 
 ## 10. Optional PHP-DI Integration
 
-**Input:** your `PDO` and clock definitions. **Public call:** `I18nBindings::createBuilder()`, or `I18nBindings::register()` on your own builder. **Result:** a container that autowires the I18n services. **Boundary:** the Host installs PHP-DI and owns the container.
+**Input:** your `PDO` and clock definitions. **Public call:** `I18nBindings::createBuilder()`, or `I18nBindings::register($builder)` on your own builder. **Result:** `createBuilder()` returns a `ContainerBuilder` with the I18n bindings; `register()` adds them to your builder and returns nothing. **Boundary:** the Host installs PHP-DI, adds its definitions and calls `build()` to get the container.
 
 **Prerequisite:** `composer require php-di/php-di:^7.1` in your application (it brings `psr/container`). The Core never needs it.
 
@@ -290,7 +297,7 @@ $writer = $container->get(Maatify\I18n\Management\Service\TranslationWriteServic
 
 ## 12. Translation Key Preview
 
-**Input:** a list of `PreviewTarget` objects and a future deadline. **Public call:** `TranslationKeyPreviewService`. **Result:** a `TranslationKeyPreviewDTO` that replaces selected values with their key labels, or `null` once the preview is stopped or expired. **Boundary:** the Host authorizes previews, selects the preview for a request and bypasses shared caches.
+**Input:** `PreviewTarget` objects with a future deadline, then the preview ID. **Public call:** `activate()`, `getActive()` and `deactivate()` on `TranslationKeyPreviewService`. **Result:** `activate()` returns a `TranslationKeyPreviewDTO`; `getActive()` returns one, or `null` for a missing, stopped or expired preview; `deactivate()` returns whether the preview existed. **Boundary:** nothing is replaced automatically. The Host authorizes the preview, calls `labelFor()` or `applyToDomain()` on the DTO, and bypasses shared caches. A DTO already loaded does not change when the preview stops or expires.
 
 Install the optional [preview schema](../../schema/translation-key-preview.sql) once on a fresh or existing installation. It adds one table without changing translation data. Create the built-in `MysqlTranslationKeyPreviewRepository` with your I18n PDO, then pass the repository and clock to `TranslationKeyPreviewService`. The same PDO lets Host-owned transactions include preview writes. The service also accepts a PDO as its first argument for RC.2 compatibility.
 
