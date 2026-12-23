@@ -32,7 +32,7 @@ unable() {
 # The first five govern only the development of this repository (Composer Package Standard section 26).
 excluded=(.agents .claude AGENTS.md CLAUDE.md docs/php-engineering-standards
     .git vendor composer.lock consumer-verification/vendor consumer-verification/composer.lock
-    dcos docs/decisions schema/migrations/2026-10-02-translation-type.sql
+    docs/decisions schema/migrations/2026-10-02-translation-type.sql
     tests/Fixtures/Schema/schema.pre-s1.i18n.sql tests/Fixtures/Schema/schema.rc2.i18n.sql
     tests/Integration/TranslationTypeMigrationTest.php
     tests/Integration/ExactLanguageWritesMigrationTest.php)

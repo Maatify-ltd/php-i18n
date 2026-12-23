@@ -22,7 +22,8 @@
     ],
     "support": {
         "issues": "https://github.com/Maatify-ltd/php-i18n/issues",
-        "source": "https://github.com/Maatify-ltd/php-i18n"
+        "source": "https://github.com/Maatify-ltd/php-i18n",
+        "security": "https://github.com/Maatify-ltd/php-i18n/security/policy"
     },
     "autoload": {
         "psr-4": {
@@ -51,8 +52,8 @@
         "psr/container": "^1.1 || ^2.0"
     },
     "suggest": {
-        "php-di/php-di": "Required only to use the optional PHP-DI integration (Maatify\\I18n\\Adapter\\PhpDi\\I18nBindings). The core I18n runtime does not need it.",
-        "psr/container": "Required only together with php-di/php-di for the optional PHP-DI integration."
+        "php-di/php-di": "Required only to use the optional PHP-DI adapter (Maatify\\I18n\\Adapter\\PhpDi\\I18nBindings). Supported versions: ^7.1. The core I18n runtime does not need it.",
+        "psr/container": "Required only to use the optional PHP-DI adapter (Maatify\\I18n\\Adapter\\PhpDi\\I18nBindings), together with php-di/php-di. Supported versions: ^1.1 || ^2.0."
     },
     "scripts": {
         "analyse": "phpstan analyse --configuration=phpstan.neon --memory-limit=1G --no-progress",
@@ -146,7 +147,6 @@
             "/AGENTS.md",
             "/CLAUDE.md",
             "/docs/php-engineering-standards",
-            "/dcos",
             "/docs/decisions",
             "/schema/migrations/2026-10-02-translation-type.sql",
             "/tests/Fixtures/Schema/schema.pre-s1.i18n.sql",
