@@ -156,7 +156,7 @@ All constructors take a `TransactionRunnerInterface` first. Fail-hard.
 
 ### 5.4 Management reads (`Management\Service`)
 
-Read-only. A requested identity that does not exist is an exception; a list over an unknown parent is empty.
+Read-only. A requested identity that does not exist is an exception; lists do not check that the parent scope or domain has a record.
 
 `I18nManagementReadService(ScopeRepositoryInterface, DomainRepositoryInterface, DomainScopeRepositoryInterface, TranslationKeyRepositoryInterface, TranslationQueryRepositoryInterface)`:
 
@@ -178,7 +178,7 @@ Read-only. A requested identity that does not exist is an exception; a list over
 Also public:
 
 - `I18nScopeReadService(ScopeRepositoryInterface)`: `listScopes(): ScopeCollectionDTO`, `listActiveScopes(): ScopeCollectionDTO` (bounded governance lists in display order).
-- `I18nDomainReadService(DomainRepositoryInterface, DomainScopeRepositoryInterface)`: `listDomainsForScope(string $scopeCode): DomainCollectionDTO` (fail-soft: empty for an unknown scope; active domains assigned to the scope).
+- `I18nDomainReadService(DomainRepositoryInterface, DomainScopeRepositoryInterface)`: `listDomainsForScope(string $scopeCode): DomainCollectionDTO` (active domains assigned to the scope code, in display order; the existence and active state of the scope record are not checked, and the result is empty when no assignment leads to an active domain).
 
 `PageResultDTO` and `PageRequest` (in the `Maatify\PhpPersistence\Pagination` namespace tree) are owned by `maatify/php-persistence` (`^1.1`); I18n supplies filters, search, count alignment, row mapping and the sort keys below.
 
@@ -333,7 +333,7 @@ The Host authorizes these operations and controls which requests can use a previ
 | Strategy | **Fail-hard** | **Fail-soft** (runtime reads) |
 | Data problems | typed `I18nExceptionInterface` exceptions | `null`, `''` as a real value, or an empty DTO |
 | Governance | key creation and renames validate the target using `I18nGovernancePolicyService` | a policy denial yields an empty domain result. Single-key reads look up stored translations directly |
-| Management reads | n/a | a requested identity that does not exist throws a `*NotFoundException`; a list over an unknown parent is empty |
+| Management reads | n/a | a requested identity that does not exist throws a `*NotFoundException`; lists do not check that the parent scope or domain has a record |
 
 ### 6.2 Exception catalog
 

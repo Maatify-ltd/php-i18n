@@ -21,8 +21,9 @@ final readonly class I18nDomainReadService
     /**
      * List the active domains assigned to a scope, in display order.
      *
-     * An unknown scope or a scope without assignments yields an empty
-     * collection. The active state of the scope itself is not checked. Storage
+     * Only the stored assignments of the scope code are read: neither the
+     * existence nor the active state of the scope record is checked. The
+     * collection is empty when no assignment leads to an active domain. Storage
      * failures propagate.
      */
     public function listDomainsForScope(string $scopeCode): DomainCollectionDTO

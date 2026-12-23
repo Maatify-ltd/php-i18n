@@ -36,8 +36,9 @@ use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
  * the same row before checking usage, so "unused -> usage created -> code
  * changed" cannot orphan keys. The repository enforces uniqueness against the
  * current write and reports duplicates as
- * {@see TranslationKeyAlreadyExistsException}. Built-in writes take the
- * summary lock before governance, key, and language locks.
+ * {@see TranslationKeyAlreadyExistsException}. Every mutation here
+ * except updateKeyDescription() takes the summary lock before governance, key,
+ * and language locks when the summary repository provides one.
  */
 final readonly class TranslationWriteService
 {

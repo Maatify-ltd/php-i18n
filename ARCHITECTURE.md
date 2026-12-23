@@ -123,4 +123,4 @@ The Host owns: the language registry, ID -> code resolution, locale selection, f
 
 For optional previews, the Host authorizes management operations and selects which requests can use a preview. It bypasses reads and writes in shared page and CDN caches for preview requests.
 
-Key and translation mutations acquire the built-in summary write lock before authoritative changes. The owning transaction retains it through commit or rollback, including for a full rebuild.
+Mutations that maintain summaries acquire the built-in summary write lock before authoritative changes. Key description updates do not. The owning transaction retains it through commit or rollback, including for a full rebuild.

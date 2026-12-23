@@ -33,8 +33,8 @@ use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 /**
  * Management read API: details and paginated lists of the Package-owned state.
  *
- * Read-only. Not-found for a requested identity is an exception; a list over an
- * unknown parent is simply empty. Pagination mechanics come from
+ * Read-only. Not-found for a requested identity is an exception. Lists do not
+ * check that their parent scope or domain has a record. Pagination mechanics come from
  * maatify/php-persistence (PageResultDTO); the Host adapts the result to its own
  * response contract.
  */
