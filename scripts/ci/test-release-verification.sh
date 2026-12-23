@@ -149,7 +149,10 @@ archive_check
 
 # Exercise PAV's real orchestration against a test-owned release, using network
 # and Composer stand-ins only. The case does not need any repository release tag.
-cp "$root/scripts/ci/"{verify-published-artifact.sh,verify-release-artifact.sh,check-release-archive.sh,check-release-presentation.php} "$qualified/scripts/ci/"
+cp "$root/scripts/ci/"{verify-published-artifact.sh,verify-release-artifact.sh,check-release-archive.sh,check-release-presentation.php,release-evidence.php} "$qualified/scripts/ci/"
+# RAV runs the documentation gate of its candidate. The fixture has none, and calling the
+# real one would start this script again.
+printf 'exit 0\n' > "$qualified/scripts/ci/check-docs.sh"
 git init --quiet --template='' "$qualified"
 git -C "$qualified" add --all
 GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 \
@@ -189,9 +192,10 @@ shim="$(cd "$(dirname "$0")/.." && pwd)"
 [[ "$1" == '--no-plugins' && "$2" == '--no-scripts' ]]
 shift 2
 if [[ "$1" == --working-dir=* ]]; then
-    [[ $# -eq 5 && "$2" == archive && "$3" == '--format=tar' && "$4" == --dir=* && "$5" == '--file=composer' ]]
-    # Stand in for a Composer archive that lost a required file through a wrong exclusion.
-    git -C "${1#*=}" archive --format=tar HEAD -- . ':(exclude)LICENSE' > "${4#*=}/composer.tar"
+    [[ $# -eq 5 && "$2" == archive && "$3" == '--format=tar' && "$4" == --dir=* && "$5" == --file=composer* ]]
+    # composer-loses-license stands in for a wrong exclusion of a required file.
+    [[ ! -f "$shim/composer-loses-license" ]] || set -- "$@" ':(exclude)LICENSE'
+    git -C "${1#*=}" archive --format=tar HEAD -- . "${@:6}" > "${4#*=}/${5#*=}.tar"
     exit 0
 fi
 if [[ "$1" == '--version' ]]; then
@@ -210,6 +214,10 @@ fi
 [[ $# -eq 4 && "$1" == require && "$2" == 'maatify/php-i18n:1.0.0-rc.3@RC' ]]
 [[ "$3" == '--prefer-install=dist' && "$4" == '--no-interaction' ]]
 jq -e '."minimum-stability" == "stable" and ."prefer-stable" == true' composer.json >/dev/null
+if [[ -f "$shim/failed-download" ]]; then
+    echo 'Fixture download failure' >&2
+    exit 1
+fi
 mkdir -p vendor/maatify/php-i18n vendor/composer
 git -C "$shim/qualified" archive HEAD | tar -xf - -C vendor/maatify/php-i18n
 
@@ -231,21 +239,71 @@ chmod +x "$work/bin/curl" "$work/bin/composer"
 
 pav() {
     TMPDIR="$work/install-tmp" PATH="$work/bin:$PATH" COMPOSER_AUTH='test-only-environment' \
-        bash "$qualified/scripts/ci/verify-published-artifact.sh" "v$target" "$1"
+        bash "$qualified/scripts/ci/verify-published-artifact.sh" "v$target" "$1" "${2-$accepted}"
 }
 
 # RAV's real entry point must reject a defective archive in either format.
 rav() {
     TMPDIR="$work/install-tmp" PATH="$work/bin:$PATH" \
-        bash "$qualified/scripts/ci/verify-release-artifact.sh" "$1"
+        bash "$qualified/scripts/ci/verify-release-artifact.sh" "$@"
 }
-expect_failure 'composer: missing LICENSE' rav "$reference"
+touch "$work/composer-loses-license"
+expect_failure 'composer: missing LICENSE' rav "$reference" "$work/rejected.json"
+rm "$work/composer-loses-license"
+if [[ -e "$work/rejected.json" ]]; then
+    printf '[release-regression] A rejected candidate produced evidence\n' >&2
+    exit 1
+fi
 grep -Fq '[release-artifact] git archive structure and tracked content passed' "$work/failure.log"
 grep -Fq "sha=$reference exit=1" "$work/failure.log"
+
+# A clean candidate gives reproducible evidence, which is not usable before acceptance.
+evidence() {
+    "$php_bin" "$root/scripts/ci/release-evidence.php" "$@"
+}
+acceptance_record=https://example.invalid/acceptance
+verdicts=(RP-ID-TARGET=pass RP-INSTALL=pass RP-SEC-LIFECYCLE=pass RP-NO-FALSE-PUB=pass RP-TIME-SCOPE=pass RP-CL-SEMANTIC=pass)
+accepted="$work/accepted.json"
+rav "$reference" "$work/evidence.json" > "$work/rav.log"
+rav "$reference" "$work/evidence-again.json" > /dev/null
+cmp "$work/evidence.json" "$work/evidence-again.json"
+expect_failure 'Evidence file already exists' rav "$reference" "$work/evidence.json"
+evidence accept "$work/evidence.json" "$acceptance_record" "${verdicts[@]}" > "$accepted"
+expect_failure 'Missing semantic verdicts: RP-CL-SEMANTIC' evidence accept "$work/evidence.json" "$acceptance_record" "${verdicts[@]:0:5}"
+expect_failure 'The acceptance record must be an https URL' evidence accept "$work/evidence.json" '' "${verdicts[@]}"
+
+# PAV rejects incomplete, failing or mismatched evidence before it contacts the channel.
+expect_evidence_failure() {
+    expect_failure "$1" pav "$reference" "$2"
+    grep -Fq 'publication-integrity=NOT-PASS cause=evidence' "$work/failure.log"
+    if grep -Fq 'Fixture Composer' "$work/failure.log"; then
+        printf '[release-regression] Invalid evidence reached the distribution channel\n' >&2
+        exit 1
+    fi
+}
+changed_evidence() {
+    jq "$1" "$accepted" > "$work/changed-evidence.json"
+    expect_evidence_failure "$2" "$work/changed-evidence.json"
+}
+expect_evidence_failure 'Evidence file is missing' ''
+expect_evidence_failure 'Evidence has no Lead acceptance' "$work/evidence.json"
+evidence accept "$work/evidence.json" "$acceptance_record" "${verdicts[@]:0:5}" RP-CL-SEMANTIC=fail > "$work/changed-evidence.json"
+expect_evidence_failure 'no passing Lead verdict for RP-CL-SEMANTIC' "$work/changed-evidence.json"
+changed_evidence '.package = "example/other"' 'Evidence package does not match'
+changed_evidence '.target = "1.0.0-rc.4"' 'Evidence target does not match'
+changed_evidence '.sha = "0123456789012345678901234567890123456789"' 'Evidence sha does not match'
+changed_evidence 'del(.mechanical["RP-DIST"])' 'no passing mechanical result for RP-DIST'
+changed_evidence 'del(.archives.composer)' 'Evidence for the composer archive is incomplete'
+changed_evidence '.archives.git.release_files["README.md"] = "0"' 'acceptance does not match the recorded evidence'
+# Accepting altered hashes does not help, because PAV recomputes them from the qualified SHA.
+jq '.archives.git.release_files["README.md"] = "0"' "$work/evidence.json" > "$work/altered.json"
+evidence accept "$work/altered.json" "$acceptance_record" "${verdicts[@]}" > "$work/changed-evidence.json"
+expect_evidence_failure 'differs from the qualified Git archive' "$work/changed-evidence.json"
 
 expect_registry_failure() {
     jq "$1" "$work/registry.json" > "$work/registry-response.json"
     expect_failure 'Expected one exact Packagist release record' pav "$reference"
+    grep -Fq 'cause=channel' "$work/failure.log"
     if grep -Fq 'exact requirements:' "$work/failure.log"; then
         printf '[release-regression] Invalid registry metadata reached installation\n' >&2
         exit 1
@@ -256,10 +314,13 @@ expect_registry_failure() {
 expect_installed_failure() {
     jq "$1" "$work/installed.json" > "$work/installed-response.json"
     expect_failure "$2" pav "$reference"
+    grep -Fq "cause=$3" "$work/failure.log"
     rm "$work/installed-response.json"
 }
 pav "$reference" > "$work/verified.log"
 grep -Fq 'cleanup=pass exit=0' "$work/verified.log"
+grep -Fq 'publication-integrity=PASS' "$work/verified.log"
+grep -Fq "[release-evidence] Accepted evidence matches $target at $reference: $acceptance_record" "$work/verified.log"
 grep -Fq 'Fixture Composer' "$work/verified.log"
 grep -Fxq '[preferred-install] dist (default)' "$work/verified.log"
 grep -Fxq '[repositories.packagist.org.url] https://repo.packagist.org (default)' "$work/verified.log"
@@ -271,6 +332,7 @@ if grep -Eq 'test-only-(credential|environment)' "$work/verified.log"; then
 fi
 
 expect_failure 'tag does not identify the recorded qualified SHA' pav 0123456789012345678901234567890123456789
+grep -Fq 'cause=evidence' "$work/failure.log"
 expect_registry_failure '.packages["maatify/php-i18n"] = []'
 expect_registry_failure '.packages["maatify/php-i18n"][0].dist.reference = "wrong-sha"'
 expect_registry_failure '.packages["maatify/php-i18n"] += [.packages["maatify/php-i18n"][0] | .dist.url = "https://example.invalid/conflict.zip"]'
@@ -291,20 +353,26 @@ grep -Fq 'cleanup=pass exit=0' "$work/minified.log"
 rm "$work/registry-response.json"
 
 installed_error='Installed I18n does not match the exact Packagist dist and reference'
-expect_installed_failure '.packages |= map(select(.name != "maatify/php-i18n"))' "$installed_error"
-expect_installed_failure '.packages += [.packages[0]]' "$installed_error"
-expect_installed_failure '.packages += [.packages[0] | .version = "v1.0.0-rc.2"]' "$installed_error"
-expect_installed_failure '.packages[0]."installation-source" = "source"' "$installed_error"
-expect_installed_failure '.packages[0].version_normalized = "1.0.0.0-RC2"' "$installed_error"
-expect_installed_failure '.packages[1].version = "v1.0.0"' 'Expected one installed eligible Persistence record'
-expect_installed_failure '.packages += [.packages[1] | .version = "v1.1.1"]' 'Expected one installed eligible Persistence record'
+expect_installed_failure '.packages |= map(select(.name != "maatify/php-i18n"))' "$installed_error" channel
+expect_installed_failure '.packages += [.packages[0]]' "$installed_error" channel
+expect_installed_failure '.packages += [.packages[0] | .version = "v1.0.0-rc.2"]' "$installed_error" channel
+expect_installed_failure '.packages[0]."installation-source" = "source"' "$installed_error" channel
+expect_installed_failure '.packages[0].version_normalized = "1.0.0.0-RC2"' "$installed_error" channel
+expect_installed_failure '.packages[1].version = "v1.0.0"' 'Expected one installed eligible Persistence record' undetermined
+expect_installed_failure '.packages += [.packages[1] | .version = "v1.1.1"]' 'Expected one installed eligible Persistence record' undetermined
 touch "$work/linked-content"
 expect_failure 'Expected regular files and directories in the qualified and installed artifacts' pav "$reference"
 rm "$work/linked-content"
 touch "$work/changed-content"
-expect_failure 'README.md' pav "$reference"
+expect_failure 'The installed dist differs from the qualified archive' pav "$reference"
+grep -Fq 'cause=channel' "$work/failure.log"
 rm "$work/changed-content"
-# A dist that matches its tag is still rejected when the tag itself carries governance files.
+touch "$work/failed-download"
+expect_failure 'Fixture download failure' pav "$reference"
+grep -Fq 'cause=undetermined' "$work/failure.log"
+rm "$work/failed-download"
+# A dist that matches its tag and evidence is still rejected when the content itself is
+# defective. RAV refuses this commit, so the test builds the wrong evidence directly.
 printf 'prohibited\n' > "$qualified/AGENTS.md"
 git -C "$qualified" add AGENTS.md
 git -C "$qualified" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
@@ -314,8 +382,13 @@ git -C "$qualified" -c tag.gpgsign=false tag --force "v$target" "$governed" >/de
 for record in registry installed; do
     sed "s/$reference/$governed/g" "$work/$record.json" > "$work/$record-response.json"
 done
-expect_failure 'installed-dist: unexpected AGENTS.md' pav "$governed"
+mkdir "$work/governed"
+git -C "$qualified" archive "$governed" | tar -xf - -C "$work/governed"
+evidence create "$target" "$governed" "$work/governed" "$work/governed" > "$work/governed.json"
+evidence accept "$work/governed.json" "$acceptance_record" "${verdicts[@]}" > "$work/governed-accepted.json"
+expect_failure 'installed-dist: unexpected AGENTS.md' pav "$governed" "$work/governed-accepted.json"
+grep -Fq 'cause=content' "$work/failure.log"
 expect_failure 'git: unexpected AGENTS.md' rav "$governed"
 grep -Fq "sha=$governed exit=1" "$work/failure.log"
 test -z "$(ls -A "$work/install-tmp")"
-printf '[release-regression] Qualification, archive boundary, publication transition, unique dist evidence, Composer settings, byte mismatch and cleanup verified\n'
+printf '[release-regression] Qualification, archive boundary, acceptance evidence, publication transition, unique dist evidence, failure causes, Composer settings, byte mismatch and cleanup verified\n'

@@ -12,7 +12,44 @@ The script uses a clean checkout of the selected commit, builds Git and Composer
 
 The verifier runs the qualification-mode presentation check against both archives. The checkout documentation check also accepts a consistently recorded publication state, which requires separate external confirmation.
 
-Before publication, review the extracted presentation on the exact candidate SHA on `main`. Confirm that the README badges and installation command identify `1.0.0-rc.3`, that publication facts are scoped to qualification, that SECURITY identifies the RC lifecycle, and that CHANGELOG lists the prepared target under an undated heading. Record the semantic review together with the automated result.
+Release Artifact Verification has two parts. The script proves the mechanical part (`A`). The Lead judges the semantic part (`B`) and records acceptance. The candidate is not qualified until both parts pass on the same SHA.
+
+## Obligation coverage
+
+A failed check names its obligation. The identifiers come from Library Presentation Standard section 20.2.
+
+| Obligation | Mechanical check (`A`) | Lead review (`B`) |
+| --- | --- | --- |
+| `RP-MANIFEST` | `check-release-presentation.php`: package name, no conflicting version, Persistence range | — |
+| `RP-FILES` | `check-release-archive.sh`: required files in both archives | — |
+| `RP-DIST` | `check-release-archive.sh`: prohibited files and equality with the candidate bytes. The local-file fixtures cover Composer exclusions | — |
+| `RP-CL-STRUCT` | `check-release-presentation.php`: one undated target section in its required position | — |
+| `RP-ID-TARGET` | `check-release-presentation.php`: artifact identity statements | The documents identify only this target as the artifact |
+| `RP-INSTALL` | `check-release-presentation.php`: one exact install command and its availability condition | No earlier release appears as the current install target |
+| `RP-SEC-LIFECYCLE` | `check-release-presentation.php`: SECURITY lifecycle statements | SECURITY separates the RC lifecycle from supported lines |
+| `RP-NO-FALSE-PUB` | — | Nothing says that the target is published, latest or supported |
+| `RP-TIME-SCOPE` | — | Facts about earlier versions are scoped to qualification |
+| `RP-CL-SEMANTIC` | — | CHANGELOG allocation and the `[Unreleased]` boundary are correct |
+
+The presentation check also searches for known wrong claims. Those searches help the reviewer and do not replace the Lead review.
+
+## Evidence and acceptance
+
+After every mechanical check passes, the script prints one JSON record with the package, target, SHA, mechanical results, and content hashes of both archives and their release-facing files. The hashes cover paths and bytes, so the same commit gives the same record. A second argument also saves the record to a new file:
+
+```bash
+bash scripts/ci/verify-release-artifact.sh <candidate-sha> release-evidence.json
+```
+
+Review the raw release-facing files of the exact candidate SHA on `main`. Record the verdicts and the reviewed SHA in the ordinary work record, then bind them to the evidence with the link to that record. Use `fail` for an obligation that did not pass:
+
+```bash
+php scripts/ci/release-evidence.php accept release-evidence.json <acceptance-record-url> \
+    RP-ID-TARGET=pass RP-INSTALL=pass RP-SEC-LIFECYCLE=pass \
+    RP-NO-FALSE-PUB=pass RP-TIME-SCOPE=pass RP-CL-SEMANTIC=pass > accepted-evidence.json
+```
+
+Attach the accepted file to the work record and do not commit it, because a commit would change the candidate SHA. Any content change needs a new run and a new acceptance. Published Artifact Verification requires this file.
 
 ## After publication
 

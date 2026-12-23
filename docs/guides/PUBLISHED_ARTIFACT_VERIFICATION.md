@@ -1,6 +1,6 @@
 # Published Artifact Verification
 
-After an exact RC becomes externally available, run verification with PHP, Composer, Git, curl, tar, diff, and jq on a trusted executable search path. Obtain the qualified SHA from the retained Release Artifact Verification record independently of the local release tag.
+After an exact RC becomes externally available, run verification with PHP, Composer, Git, curl, tar, diff, and jq on a trusted executable search path. Obtain the qualified SHA and the accepted evidence file from the retained [Release Artifact Verification](RELEASE_ARTIFACT_VERIFICATION.md#evidence-and-acceptance) record, independently of the local release tag.
 
 For the published RC.2 and its historical exact Persistence RC allowance:
 
@@ -8,13 +8,32 @@ For the published RC.2 and its historical exact Persistence RC allowance:
 bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.2 2b449274e4017ea3a1be98feaf00639daeadbc6b
 ```
 
-For RC.3, run the same command with `v1.0.0-rc.3` and the independently recorded qualified SHA after publication. The clean consumer requests I18n with `@RC` and resolves Persistence within the Stable `^1.1` dependency range. The only special case is the earlier release that records an exact Persistence RC constraint.
+For RC.3, pass the independently recorded qualified SHA and the accepted evidence file after publication:
 
-The verifier expands Packagist’s minified metadata and requires one record for the target’s Composer version identity. It checks the exact release tag and both source and dist references against the qualified Git SHA. It installs through a clean temporary Composer root with `minimum-stability: stable` and verifies one installed I18n record, its actual dist mode, and the resolved Persistence version. It verifies that the I18n RC archives contain regular files and directories, checks the required files, and compares the complete installed contents with the qualified Git archive. From RC.3 onward, it also runs the archive check from [Release Artifact Verification](RELEASE_ARTIFACT_VERIFICATION.md) on the installed dist, which rejects repository-development governance files. It also checks production autoload and reports cleanup.
+```bash
+bash scripts/ci/verify-published-artifact.sh v1.0.0-rc.3 <qualified-sha> <accepted-evidence-file>
+```
+
+RC.1 and RC.2 take no evidence file because they were qualified before it existed. From RC.3 onward, the verifier checks the target, the SHA, every mechanical result and every Lead verdict before it contacts Packagist. It also recomputes the Git archive hashes. Packagist serves the GitHub archive of the tag, so the Git archive is the qualified representation, whatever the installation returns.
+
+The clean consumer requests I18n with `@RC` and resolves Persistence within the Stable `^1.1` dependency range. The only special case is the earlier release that records an exact Persistence RC constraint.
+
+The verifier expands Packagist’s minified metadata and requires one record for the target’s Composer version identity. It checks the exact release tag and both source and dist references against the qualified Git SHA. It installs through a clean temporary Composer root with `minimum-stability: stable` and verifies one installed I18n record, its actual dist mode, and the resolved Persistence version. It verifies that the I18n RC archives contain regular files and directories, checks the required files, and compares the complete installed contents with the qualified Git archive. From RC.3 onward, it also runs the archive check from Release Artifact Verification on the installed dist, which rejects repository-development governance files. It also checks production autoload and reports cleanup.
 
 Retain the command output with the qualified SHA. It records the Composer version, approved repository settings, isolated root stability settings, the effective `--prefer-install=dist` override, and the observed installation mode. Composer authentication settings are omitted from the configuration record. The working directory and local Composer state are removed on exit.
 
-Review the extracted qualified archive for README and installation identity, CHANGELOG history, SECURITY lifecycle, and consumer navigation. Byte comparison establishes that this presentation is delivered. Record its semantic review alongside the verifier result. Independently retain consumer-harness evidence for runtime behavior and confirm current exact-version availability before updating live documentation.
+The Lead already reviewed the presentation during Release Artifact Verification. Matching content delivers that same presentation, so this step adds no new semantic review. Independently retain consumer-harness evidence for runtime behavior and confirm current exact-version availability before updating live documentation.
+
+## Failure causes
+
+A failed run reports `publication-integrity=NOT-PASS` with one cause:
+
+| Cause | Meaning | Next step |
+| --- | --- | --- |
+| `evidence` | The tag, SHA or accepted evidence is missing or inconsistent | Recover the retained evidence. Do not create a new acceptance for the published version |
+| `channel` | The qualified content is intact, but Packagist metadata or the installed dist differs | Correct the channel and run the verification again |
+| `content` | The published content itself is defective | Prepare a new exact release |
+| `undetermined` | The cause is not known, for example after a network or installation failure | Investigate. The result stays NOT PASS |
 
 ## Recorded result for v1.0.0-rc.2
 

@@ -21,7 +21,7 @@ for required in composer.json README.md CHANGELOG.md SECURITY.md LICENSE llms.tx
     I18N_PACKAGE_REFERENCE.md docs/guides/USAGE_GUIDE.md examples/07-translation-key-preview.php \
     schema/schema.i18n.sql schema/translation-key-preview.sql schema/migrations/2026-11-18-exact-language-writes.sql \
     src/Management/Service/TranslationKeyPreviewService.php; do
-    test -f "${artifact}/${required}" || { echo "${label}: missing ${required}" >&2; exit 1; }
+    test -f "${artifact}/${required}" || { echo "${label}: missing ${required} (RP-FILES)" >&2; exit 1; }
 done
 
 # Files that only govern development of this repository (Composer Package Standard section 26).
@@ -35,7 +35,7 @@ for excluded in "${governance[@]}" \
     tests/Unit/PhpRuntimeSecurityGateTest.php; do
     # -e follows links, so -L is needed to see a dangling one.
     if [[ -e "${artifact}/${excluded}" || -L "${artifact}/${excluded}" ]]; then
-        echo "${label}: unexpected ${excluded}" >&2
+        echo "${label}: unexpected ${excluded} (RP-DIST)" >&2
         exit 1
     fi
 done
@@ -44,12 +44,12 @@ unexpected="$(find "${artifact}" \
     -o -name .idea -o -name .vscode -o -name .DS_Store -o -name Thumbs.db \
     -o -name .phpunit.cache -o -name .phpunit.result.cache -o -name .phpstan.cache -o -name .php-cs-fixer.cache \
     -o -name '*.tmp' -o -name '*.patch')"
-test -z "${unexpected}" || { printf '%s: unexpected files\n%s\n' "${label}" "${unexpected}" >&2; exit 1; }
+test -z "${unexpected}" || { printf '%s: unexpected files (RP-DIST)\n%s\n' "${label}" "${unexpected}" >&2; exit 1; }
 
 for file in composer.json LICENSE README.md CHANGELOG.md SECURITY.md llms.txt I18N_PACKAGE_REFERENCE.md \
     docs/guides/USAGE_GUIDE.md schema/schema.i18n.sql schema/translation-key-preview.sql \
     schema/migrations/2026-11-18-exact-language-writes.sql; do
     cmp -s "${source}/${file}" "${artifact}/${file}" \
-        || { echo "${label}: ${file} differs from the qualified source" >&2; exit 1; }
+        || { echo "${label}: ${file} differs from the qualified source (RP-DIST)" >&2; exit 1; }
 done
 printf '[release-archive] %s: required files, prohibited files and release-facing bytes passed\n' "${label}"

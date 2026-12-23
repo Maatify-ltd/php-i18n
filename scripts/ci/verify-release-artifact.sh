@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
+#
+# Mechanical part of Release Artifact Verification for the exact target and commit.
+# See docs/guides/RELEASE_ARTIFACT_VERIFICATION.md for the Lead's semantic review.
+#
+# Usage: verify-release-artifact.sh [<candidate-sha>] [<new-evidence-file>]
 set -euo pipefail
 
 root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 target=1.0.0-rc.3
 sha="$(git -C "${root}" rev-parse --verify "${1:-HEAD}^{commit}")"
+output="${2:-}"
+if [[ -n "${output}" && -e "${output}" ]]; then
+    echo "[release-artifact] Evidence file already exists: ${output}" >&2
+    exit 2
+fi
 work="$(mktemp -d)"
 finish() {
     local status=$?
@@ -44,3 +54,11 @@ mkdir "${work}/composer-local"
 tar -xf "${work}/composer-local.tar" -C "${work}/composer-local"
 diff -qr "${work}/composer" "${work}/composer-local"
 printf '[release-artifact] Composer archive excludes local development files\n'
+
+php "${work}/source/scripts/ci/release-evidence.php" create "${target}" "${sha}" "${work}/git" "${work}/composer" \
+    > "${work}/evidence.json"
+cat "${work}/evidence.json"
+if [[ -n "${output}" ]]; then
+    cp "${work}/evidence.json" "${output}"
+fi
+printf '[release-artifact] Mechanical checks passed. Qualification still needs the recorded Lead acceptance\n'
