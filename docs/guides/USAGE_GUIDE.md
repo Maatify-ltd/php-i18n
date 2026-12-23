@@ -2,9 +2,9 @@
 
 How to integrate `maatify/php-i18n` into an application. This guide presents the contract; it does not define one. The canonical contract and the complete Public Runtime API inventory live in [I18N_PACKAGE_REFERENCE.md](../../I18N_PACKAGE_REFERENCE.md).
 
-> Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At preparation, Release Candidate [`1.0.0-rc.2`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.2) was available on Packagist. No Published Stable release or Stable support line existed at preparation.
+> Release Candidate [`1.0.0-rc.3`](https://packagist.org/packages/maatify/php-i18n#v1.0.0-rc.3) is available on Packagist. I18n has no Published Stable release or Stable support line.
 
-The examples below apply to `1.0.0-rc.3`. The exact command below resolves once `1.0.0-rc.3` is published on Packagist. See [requirements](../../composer.json). Only I18n requires an RC allowance. Composer resolves the Stable Persistence dependency within `^1.1` with `minimum-stability: stable`.
+The examples below apply to `1.0.0-rc.3`. Run the command below in your Composer project. See [requirements](../../composer.json). Only I18n requires an RC allowance. Composer resolves the Stable Persistence dependency within `^1.1` with `minimum-stability: stable`.
 
 ```bash
 composer require maatify/php-i18n:1.0.0-rc.3@RC

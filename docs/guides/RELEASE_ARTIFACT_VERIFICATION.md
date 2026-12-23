@@ -1,12 +1,12 @@
 # Release Artifact Verification
 
-From a Git checkout with PHP, Composer, tar, diff, and jq available, select the exact commit prepared for `1.0.0-rc.3` and run:
+From a Git checkout with PHP, Composer, tar, diff, and jq available, select the exact commit prepared for the release target and run:
 
 ```bash
 bash scripts/ci/verify-release-artifact.sh <candidate-sha>
 ```
 
-The script uses a clean checkout of the selected commit, builds Git and Composer archives, checks the extracted files, and records the target, full SHA, and exit status. The Quality job runs the same procedure on its exact checkout. For a pull request, that is the GitHub integration commit containing the proposed changes and their current base. For a push to `main`, it is the pushed commit. The log retains the SHA and result. The script also adds synthetic credential, dependency, and development files to its disposable checkout and verifies that the resulting Composer archive matches the clean archive.
+The script uses a clean checkout of the selected commit, builds Git and Composer archives, checks the extracted files, and records the target, full SHA, and exit status. While a target is being prepared, the Quality job runs the same procedure on its exact checkout. For a pull request, that is the GitHub integration commit containing the proposed changes and their current base. For a push to `main`, it is the pushed commit. The log retains the SHA and result. The script also adds synthetic credential, dependency, and development files to its disposable checkout and verifies that the resulting Composer archive matches the clean archive.
 
 [check-release-archive.sh](../../scripts/ci/check-release-archive.sh) checks each extracted archive. It derives the required files from the candidate source: all runtime files, examples, schema files and documents, except the approved exclusions. Each one must be present with the same bytes, and relative links in the shipped documents must resolve. It also rejects prohibited files. The prohibited files include the assets that only govern development of this repository, such as agent instructions and pinned standards copies. They stay in Git and are excluded from both archives through `.gitattributes` and `composer.json`. `scripts/ci/test-release-verification.sh` covers the rejection cases and runs with `composer check:docs`.
 
@@ -55,4 +55,4 @@ The command prints the SHA-256 of the accepted file. Add that value to the same 
 
 Record the observed publication date and release link in the live CHANGELOG and update current availability and install instructions in README, SECURITY, `llms.txt`, the Package Reference and Usage Guide. Keep the released trees immutable. Use the separate [Published Artifact Verification](PUBLISHED_ARTIFACT_VERIFICATION.md) against the Packagist distribution.
 
-At that transition, remove the completed RC.3 qualification invocation from the Quality workflow. Keep the required integration and consumer checks on the current integration commit. Enable exact-candidate Release Artifact Verification again for the next target. Any retained historical archive check requires its published tag, independently recorded qualified SHA, verifier and checked-out content to match before execution.
+At that transition, remove the completed qualification invocation from the Quality workflow. This was done for `1.0.0-rc.3`, whose qualified commit is `cfc242bf45f0ea27a0072a80a449e220c3a585d3`. The script still targets RC.3, so it rejects the live documents on `main`, which describe the published state. Set the next target before using it again. Keep the required integration and consumer checks on the current integration commit. Enable exact-candidate Release Artifact Verification again for the next target. Any retained historical archive check requires its published tag, independently recorded qualified SHA, verifier and checked-out content to match before execution.

@@ -95,13 +95,6 @@ jobs:
       - name: Documentation consistency
         run: composer check:docs
 
-      - name: Release archive verification
-        env:
-          CANDIDATE_SHA: ${{ github.sha }}
-        run: |
-          test "$(git rev-parse HEAD)" = "${CANDIDATE_SHA}"
-          bash scripts/ci/verify-release-artifact.sh "${CANDIDATE_SHA}"
-
   unit:
     name: Unit (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
