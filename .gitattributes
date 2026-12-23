@@ -15,4 +15,3 @@
 /tests/Fixtures/Schema/schema.rc2.i18n.sql export-ignore
 /tests/Integration/TranslationTypeMigrationTest.php export-ignore
 /tests/Integration/ExactLanguageWritesMigrationTest.php export-ignore
-/tests/Unit/PhpRuntimeSecurityGateTest.php export-ignore

@@ -35,8 +35,7 @@ excluded=(.agents .claude AGENTS.md CLAUDE.md docs/php-engineering-standards
     dcos docs/decisions schema/migrations/2026-10-02-translation-type.sql
     tests/Fixtures/Schema/schema.pre-s1.i18n.sql tests/Fixtures/Schema/schema.rc2.i18n.sql
     tests/Integration/TranslationTypeMigrationTest.php
-    tests/Integration/ExactLanguageWritesMigrationTest.php
-    tests/Unit/PhpRuntimeSecurityGateTest.php)
+    tests/Integration/ExactLanguageWritesMigrationTest.php)
 
 # These must exist even if the source itself lost them.
 required=(composer.json README.md CHANGELOG.md SECURITY.md LICENSE llms.txt
