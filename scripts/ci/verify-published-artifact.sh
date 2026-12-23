@@ -158,6 +158,10 @@ done
 test ! -e "$installed/composer.lock"
 test ! -e "$installed/vendor"
 php -r 'require "vendor/autoload.php"; exit(class_exists(Maatify\I18n\Consumer\Service\TranslationReadService::class) ? 0 : 1);'
+# RC.1 and RC.2 predate this boundary, and their published files cannot change.
+if [[ "$tag" != 'v1.0.0-rc.1' && "$tag" != 'v1.0.0-rc.2' ]]; then
+    bash "$work/expected/scripts/ci/check-release-archive.sh" installed-dist "$installed" "$work/expected"
+fi
 if [[ "$tag" == 'v1.0.0-rc.3' ]]; then
     php "$work/expected/scripts/ci/check-release-presentation.php" "$installed" qualified
 fi

@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Exclude repository-development governance files, such as agent instructions and pinned standards copies, from the distributed archives.
 - Declare PHP `^8.4` as the technical requirement. Every PHP version admitted by RC.2 stays eligible. The range no longer encodes PHP security floors, so Hosts choose a patched interpreter.
 - Use Stable `maatify/php-persistence:^1.1` for Ordering, Pagination and Transactions. I18n remains an RC and is the only package that needs an explicit RC allowance for a clean installation.
 - **Breaking for invalid input:** scope and domain `moveToPosition()` reject a non-positive id or position with `I18nInvalidArgumentException` before storage access. RC.2 let the Persistence `InvalidOrderingOperationException` escape, so the exception type, marker interface and message change for that input. Handlers of `InvalidOrderingOperationException` or `PhpPersistenceExceptionInterface` around these calls must catch `I18nInvalidArgumentException`. Handlers of `ValidationMaatifyException` still match. Valid moves are unchanged.

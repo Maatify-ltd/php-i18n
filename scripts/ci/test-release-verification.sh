@@ -40,7 +40,11 @@ cat > "$qualified/CHANGELOG.md" <<EOF
 
 [$prior]: $github$prior
 EOF
-for required in LICENSE schema/schema.i18n.sql examples/01-core-wiring-and-first-translation.php; do
+for required in LICENSE schema/schema.i18n.sql schema/translation-key-preview.sql \
+    schema/migrations/2026-11-18-exact-language-writes.sql \
+    examples/01-core-wiring-and-first-translation.php examples/07-translation-key-preview.php \
+    src/Management/Service/TranslationKeyPreviewService.php; do
+    mkdir -p "$(dirname "$qualified/$required")"
     printf 'Qualified test bytes for %s\n' "$required" > "$qualified/$required"
 done
 
@@ -108,9 +112,38 @@ for stable_claim in "${stable_claims[@]}"; do
     printf '%s\n' "$live_state" > "$candidate/SECURITY.md"
 done
 
+# Exercise the archive check that RAV and PAV share.
+archive="$work/archive"
+archive_check() {
+    bash "$root/scripts/ci/check-release-archive.sh" fixture "$archive" "$qualified"
+}
+cp -R "$qualified" "$archive"
+archive_check
+for required in LICENSE docs/guides/USAGE_GUIDE.md src/Management/Service/TranslationKeyPreviewService.php; do
+    rm "$archive/$required"
+    expect_failure "fixture: missing $required" archive_check
+    cp "$qualified/$required" "$archive/$required"
+done
+for prohibited in .agents .claude AGENTS.md CLAUDE.md docs/php-engineering-standards docs/decisions vendor composer.lock; do
+    printf 'prohibited\n' > "$archive/$prohibited"
+    expect_failure "fixture: unexpected $prohibited" archive_check
+    rm "$archive/$prohibited"
+done
+for prohibited in .env auth.json src/private.key; do
+    printf 'prohibited\n' > "$archive/$prohibited"
+    expect_failure 'fixture: unexpected files' archive_check
+    rm "$archive/$prohibited"
+done
+for changed in composer.json CHANGELOG.md schema/schema.i18n.sql; do
+    printf '\nchanged\n' >> "$archive/$changed"
+    expect_failure "fixture: $changed differs from the qualified source" archive_check
+    cp "$qualified/$changed" "$archive/$changed"
+done
+archive_check
+
 # Exercise PAV's real orchestration against a test-owned release, using network
 # and Composer stand-ins only. The case does not need any repository release tag.
-cp "$root/scripts/ci/"{verify-published-artifact.sh,check-release-presentation.php} "$qualified/scripts/ci/"
+cp "$root/scripts/ci/"{verify-published-artifact.sh,check-release-archive.sh,check-release-presentation.php} "$qualified/scripts/ci/"
 git init --quiet --template='' "$qualified"
 git -C "$qualified" add --all
 GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 \
@@ -249,5 +282,17 @@ expect_failure 'Expected regular files and directories in the qualified and inst
 rm "$work/linked-content"
 touch "$work/changed-content"
 expect_failure 'README.md' pav "$reference"
+rm "$work/changed-content"
+# A dist that matches its tag is still rejected when the tag itself carries governance files.
+printf 'prohibited\n' > "$qualified/AGENTS.md"
+git -C "$qualified" add AGENTS.md
+git -C "$qualified" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    -c core.hooksPath=/dev/null commit --quiet -m 'Qualified test archive with a governance file'
+governed="$(git -C "$qualified" rev-parse HEAD)"
+git -C "$qualified" -c tag.gpgsign=false tag --force "v$target" "$governed" >/dev/null
+for record in registry installed; do
+    sed "s/$reference/$governed/g" "$work/$record.json" > "$work/$record-response.json"
+done
+expect_failure 'installed-dist: unexpected AGENTS.md' pav "$governed"
 test -z "$(ls -A "$work/install-tmp")"
-printf '[release-regression] Qualification, publication transition, unique dist evidence, Composer settings, byte mismatch and cleanup verified\n'
+printf '[release-regression] Qualification, archive boundary, publication transition, unique dist evidence, Composer settings, byte mismatch and cleanup verified\n'
