@@ -6,8 +6,6 @@
 /CLAUDE.md export-ignore
 /docs/php-engineering-standards export-ignore
 /docs/php-engineering-standards/** export-ignore
-/dcos export-ignore
-/dcos/** export-ignore
 /docs/decisions export-ignore
 /docs/decisions/** export-ignore
 /schema/migrations/2026-10-02-translation-type.sql export-ignore

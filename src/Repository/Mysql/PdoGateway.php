@@ -188,7 +188,7 @@ final readonly class PdoGateway
     {
         $id = $this->pdo->lastInsertId();
 
-        if (!is_string($id) || !ctype_digit($id) || ltrim($id, '0') === '') {
+        if (!is_string($id) || preg_match('/^[0-9]+$/D', $id) !== 1 || ltrim($id, '0') === '') {
             throw new I18nStorageException($operation . ':lastInsertId');
         }
 

@@ -228,7 +228,7 @@ $pdo->commit();   // or $pdo->rollBack(): both sides roll back together
 
 ## 10. Optional PHP-DI Integration
 
-**Prerequisite:** `composer require php-di/php-di` in your application (it brings `psr/container`). The Core never needs it.
+**Prerequisite:** `composer require php-di/php-di:^7.1` in your application (it brings `psr/container`). The Core never needs it.
 
 `I18nBindings::createBuilder()` selects the adapter and registers the bindings. If either prerequisite is absent, it throws `PhpDiUnavailableException` with error code `PHP_DI_UNAVAILABLE` before constructing a builder. Hosts with an existing PHP-DI builder can pass it to `I18nBindings::register($builder)`.
 

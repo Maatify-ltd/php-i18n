@@ -17,7 +17,7 @@ declare(strict_types=1);
 $root = dirname(__DIR__, 2);
 chdir($root);
 
-/** Maintained consumer and governance documents (ADRs under dcos/ are historical decision records). */
+/** Maintained consumer and governance documents (ADRs under docs/decisions/ are historical decision records). */
 $documents = array_merge(
     ['README.md',
         'I18N_PACKAGE_REFERENCE.md',
@@ -33,7 +33,7 @@ $documents = array_merge(
     glob('consumer-verification/*.md') ?: [],
 );
 
-/** Current-state consumer and governance docs; historical ADRs under dcos/ are deliberately excluded. */
+/** Current-state consumer and governance docs; ADRs under docs/decisions/ are deliberately excluded. */
 $currentStateDocuments = array_merge(
     ['README.md',
         'I18N_PACKAGE_REFERENCE.md',
@@ -248,7 +248,7 @@ foreach ($currentArtifactIdentitySurfaces as $document) {
 $stalePrePublicationLineage = [
     '/\bpre-S1\b/i' => 'unpublished pre-S1 schema lineage in consumer documentation',
     '/\bS1\s+(?:schema\s+)?(?:upgrade|migration)\b/i' => 'unpublished S1 upgrade or migration framing in consumer documentation',
-    '/\b(?:dcos|docs\/decisions)\//i' => 'internal decision-record path in consumer documentation',
+    '/\bdocs\/decisions\//i' => 'internal decision-record path in consumer documentation',
 ];
 $staleFirstRcOccurrences = 0;
 foreach ($currentStateDocuments as $document) {
@@ -291,7 +291,6 @@ foreach (['ADR-018', 'ADR-019', 'ADR-020'] as $decisionId) {
 // Keep both supported package archive mechanisms excluding pre-publication
 // decision and migration history from first-RC distribution artifacts.
 $requiredDistributionPaths = [
-    'dcos',
     'docs/decisions',
     'docs/decisions/ADR-018-string-codes-instead-of-fk-in-i18n.md',
     'docs/decisions/ADR-019-host-owned-exact-language-code-in-i18n.md',
@@ -303,7 +302,6 @@ $requiredDistributionPaths = [
     'tests/Integration/ExactLanguageWritesMigrationTest.php',
 ];
 $requiredComposerExclusions = [
-    '/dcos',
     '/docs/decisions',
     '/schema/migrations/2026-10-02-translation-type.sql',
     '/tests/Fixtures/Schema/schema.pre-s1.i18n.sql',
