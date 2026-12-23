@@ -14,7 +14,9 @@ use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 final readonly class DomainListCriteria
 {
     /**
-     * Builds domain filters without normalizing their search values.
+     * globalSearch matches part of the code, name or description, and a blank
+     * value is ignored. code and name match the whole value. Surrounding
+     * whitespace of these three filters is trimmed when the query is built.
      *
      * @throws I18nInvalidArgumentException when id is not positive
      */

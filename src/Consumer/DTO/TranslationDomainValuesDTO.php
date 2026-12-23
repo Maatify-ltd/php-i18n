@@ -14,6 +14,9 @@ use JsonSerializable;
  *   'page.title' => '...',
  *   'button.save' => '...'
  * ]
+ *
+ * An absent key part is a missing translation, and get() returns null for it.
+ * A present value may be the empty authoritative string.
  */
 final readonly class TranslationDomainValuesDTO implements JsonSerializable
 {

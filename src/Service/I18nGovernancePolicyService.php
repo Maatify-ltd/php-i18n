@@ -37,10 +37,13 @@ final readonly class I18nGovernancePolicyService
     }
 
     /**
-     * STRICT: throws domain-specific policy exceptions
-     * PERMISSIVE: same rules but softer entry conditions
+     * Check a scope/domain pair under the configured {@see I18nPolicyModeEnum}.
      *
      * Non-locking: used by reads and by checks that do not create usage.
+     *
+     * @throws ScopeNotAllowedException when the scope is inactive, or unknown in STRICT mode
+     * @throws DomainNotAllowedException when the domain is inactive, or unknown in STRICT mode
+     * @throws DomainScopeViolationException when both are known and the domain is not assigned to the scope
      */
     public function assertScopeAndDomainAllowed(
         string $scope,
@@ -67,6 +70,10 @@ final readonly class I18nGovernancePolicyService
      * concurrent scope/domain code change - which takes the UPDATE lock on the
      * same governance row before checking usage - cannot commit between the
      * policy decision and the usage becoming visible.
+     *
+     * @throws ScopeNotAllowedException
+     * @throws DomainNotAllowedException
+     * @throws DomainScopeViolationException
      */
     public function assertScopeAndDomainAllowedForUsage(
         string $scope,

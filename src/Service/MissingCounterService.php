@@ -61,8 +61,10 @@ final readonly class MissingCounterService
     }
 
     /**
-     * Removes the key from derived summaries and stats; a missing key is a
-     * fail-soft no-op. keyId must be positive.
+     * Legacy callback that cannot settle a key deletion. While the key is still
+     * stored, it rebuilds the summaries with that key included and deletes the
+     * key's stats row. After the deletion, the key is missing and the call is a
+     * no-op. Run I18nStatsRebuilder::fullRebuild() after an authorized deletion.
      *
      * @throws I18nInvalidArgumentException when keyId is not positive
      */

@@ -24,6 +24,7 @@ final readonly class I18nOperationalReadService
         private I18nOperationalStatsRepositoryInterface $stats,
     ) {}
 
+    /** Count all translation keys in every scope and domain. */
     public function totalKeyCount(): int
     {
         return $this->stats->totalKeyCount();
@@ -42,7 +43,8 @@ final readonly class I18nOperationalReadService
     }
 
     /**
-     * Return the Package-owned key count grouped by scope.
+     * Return the key count of each scope that has keys, highest first. The
+     * label is the scope name, not its code.
      *
      * @return list<I18nStatCountDTO>
      */
@@ -51,6 +53,7 @@ final readonly class I18nOperationalReadService
         return $this->stats->keyCountByScope();
     }
 
+    /** Count the rows of the derived language summary, for rebuild reporting. */
     public function summaryRowCount(): int
     {
         return $this->stats->summaryRowCount();

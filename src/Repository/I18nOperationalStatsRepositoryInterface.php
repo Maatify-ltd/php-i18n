@@ -33,7 +33,11 @@ interface I18nOperationalStatsRepositoryInterface
      */
     public function translatedCountByLanguageCode(): array;
 
-    /** @return list<I18nStatCountDTO> */
+    /**
+     * Key count of each scope that has keys, highest first; the label is the scope name.
+     *
+     * @return list<I18nStatCountDTO>
+     */
     public function keyCountByScope(): array;
 
     /**

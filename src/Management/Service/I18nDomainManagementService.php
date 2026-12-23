@@ -45,6 +45,8 @@ final readonly class I18nDomainManagementService
     ) {}
 
     /**
+     * Create a domain at the end of the display order.
+     *
      * @return int id of the new domain (appended to the display order)
      *
      * @throws DomainAlreadyExistsException
@@ -110,10 +112,14 @@ final readonly class I18nDomainManagementService
     }
 
     /**
+     * Change the code of a domain that no assignment or key uses. A used domain
+     * is rejected even when newCode equals the current code. The code is stored
+     * as supplied, without trimming.
+     *
      * @throws DomainNotFoundException
      * @throws DomainInUseException  the current code is used by mappings or keys
      * @throws DomainAlreadyExistsException the new code is taken
-     * @throws I18nInvalidArgumentException when id or newCode is invalid
+     * @throws I18nInvalidArgumentException when id is not positive, or newCode is blank or longer than 64 characters
      */
     public function changeCode(int $id, string $newCode): void
     {

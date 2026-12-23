@@ -22,6 +22,12 @@ final readonly class DomainTranslationGridCriteria
     public array $globalSearchLanguageCodes;
 
     /**
+     * globalSearch matches part of the key part, description, value or language
+     * code, or any code in globalSearchLanguageCodes; that list has no effect
+     * when globalSearch is null or blank. The Like filters match part of their
+     * column, and valueLike excludes missing translations. Surrounding
+     * whitespace of the text filters is trimmed when the query is built.
+     *
      * @param array<array-key, mixed> $languageCodes Validated as a list of exact codes.
      * @param array<array-key, mixed> $globalSearchLanguageCodes Validated as a list of exact codes.
      * @throws I18nInvalidArgumentException when scope/domain is blank, keyId

@@ -20,6 +20,11 @@ final readonly class DomainKeySummaryCriteria
     public array $languageCodes;
 
     /**
+     * globalSearch matches part of the key part or description, and a blank
+     * value is ignored. keyPart matches the whole key part. Both are trimmed
+     * when the query is built. onlyMissing keeps the keys that lack at least one
+     * of the supplied codes.
+     *
      * @param array<array-key, mixed> $languageCodes Validated as a list of exact codes.
      * @throws I18nInvalidArgumentException when scope/domain is blank, keyId
      *     is not positive, or a language code violates the technical contract

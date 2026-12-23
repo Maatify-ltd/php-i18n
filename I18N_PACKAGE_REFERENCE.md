@@ -269,7 +269,7 @@ All carry a `PageRequest $page = new PageRequest()`. Empty required codes and no
 | `TranslationUpsertResultDTO` | `id`, `created` |
 | `KeyTranslationSummaryDTO` | `id`, `keyPart`, `?description`, `totalLanguages` (number of distinct supplied codes), `missingCount` |
 | `TranslationGridRowDTO` | `?translationId`, `keyId`, `keyPart`, `?description`, `languageCode`, `?value`, `?type` (`null` value and ID = missing translation) |
-| `LanguageTranslationValueDTO` | `keyId`, `scope`, `domain`, `keyPart`, `?translationId`, `?value`, `?type`, `createdAt`, `?updatedAt` |
+| `LanguageTranslationValueDTO` | `keyId`, `scope`, `domain`, `keyPart`, `?translationId`, `?value`, `?type`, `createdAt` (the key's creation time when the translation is missing), `?updatedAt` |
 | `Consumer\DTO\TranslationValueDTO` | `value`, `?type` |
 | `Consumer\DTO\TranslationDomainTranslationsDTO` | `translations: array<string, TranslationValueDTO>`; `get()`, `all()` |
 | `I18nLanguageCodeCountDTO` | `?languageCode`, `count` |

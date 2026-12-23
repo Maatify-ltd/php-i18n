@@ -7,7 +7,7 @@ namespace Maatify\I18n\DTO;
 use JsonSerializable;
 
 /**
- * Immutable i18n stat count result value. Its fields describe `label`, `count`.
+ * One labelled count. For the key count by scope, `label` is the scope name.
  */
 final readonly class I18nStatCountDTO implements JsonSerializable
 {

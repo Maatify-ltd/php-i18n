@@ -35,6 +35,8 @@ final readonly class I18nScopeDomainManagementService
     ) {}
 
     /**
+     * Assign an existing domain to an existing scope. Inactive records are accepted.
+     *
      * @throws ScopeNotFoundException
      * @throws DomainNotFoundException
      * @throws DomainScopeAlreadyAssignedException
@@ -53,6 +55,8 @@ final readonly class I18nScopeDomainManagementService
     }
 
     /**
+     * Remove an assignment. Keys of the pair are kept and do not block the removal.
+     *
      * @throws ScopeNotFoundException
      * @throws DomainNotFoundException
      * @throws DomainScopeNotAssignedException
