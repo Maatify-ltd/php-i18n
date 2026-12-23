@@ -192,7 +192,7 @@ composer verify          # canonical Package gates on the currently resolved dep
 | Composer validation | `composer check:composer` | Quality |
 | Platform requirements | `composer check:platform` | Quality, Dependencies |
 | Strict production autoload | `composer check:autoload` | Quality |
-| PHP compatibility | `composer check:php-constraint` checks the technical Composer range, and `composer check:php-runtime` checks the running interpreter against the pinned security policy | Quality (range); every job that runs PHP checks (interpreter) |
+| PHP compatibility | `composer check:php-constraint` checks the technical Composer range, and `composer check:php-runtime` verifies and records the running Stable interpreter | Quality (range); every job that runs PHP checks (interpreter) |
 | PHP syntax | `composer check:syntax` | Quality |
 | PHPStan max | `composer analyse` | Quality, Dependencies |
 | Coding style (PHP CS Fixer, `@PER-CS3x0`) | `composer check:style`; `composer format` applies it | Quality |

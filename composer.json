@@ -152,8 +152,7 @@
             "/tests/Fixtures/Schema/schema.pre-s1.i18n.sql",
             "/tests/Fixtures/Schema/schema.rc2.i18n.sql",
             "/tests/Integration/TranslationTypeMigrationTest.php",
-            "/tests/Integration/ExactLanguageWritesMigrationTest.php",
-            "/tests/Unit/PhpRuntimeSecurityGateTest.php"
+            "/tests/Integration/ExactLanguageWritesMigrationTest.php"
         ]
     },
     "minimum-stability": "stable",
@@ -166,7 +165,7 @@
         "check:composer": "composer validate --strict",
         "check:platform": "composer check-platform-reqs",
         "check:php-constraint": "Verify the technical PHP range using Composer platform simulations",
-        "check:php-runtime": "Verify the running PHP interpreter against the pinned security policy",
+        "check:php-runtime": "Verify and record the running Stable PHP interpreter",
         "check:autoload": "Strict optimized production autoload (--no-dev --strict-psr) and load of every src type",
         "check:syntax": "php -l over every Package-owned PHP file",
         "check:whitespace": "Trailing whitespace, CR and final-newline check over Package files",
