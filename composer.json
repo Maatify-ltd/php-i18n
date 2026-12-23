@@ -39,9 +39,9 @@
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
         "maatify/exceptions": "^1.1",
-        "maatify/php-persistence": "^1.0",
+        "maatify/php-persistence": "^1.1",
         "maatify/shared-common": "^1.0",
-        "php": ">=8.4.27 <8.5.0 || >=8.5.12 <8.6.0"
+        "php": "^8.4"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
@@ -95,14 +95,15 @@
             "@verify:consumer",
             "@check:audit"
         ],
-        "check:style": "php-cs-fixer fix --dry-run --diff --using-cache=no --config=.php-cs-fixer.dist.php && php scripts/ci/test-per-cs-31.php && php scripts/ci/check-per-cs-31.php"
+        "check:style": "php-cs-fixer fix --dry-run --diff --using-cache=no --config=.php-cs-fixer.dist.php && composer check:per-cs",
+        "check:per-cs": "php scripts/ci/test-per-cs-31.php && php scripts/ci/check-per-cs-31.php"
     },
     "config": {
         "allow-plugins": false,
         "optimize-autoloader": true,
         "sort-packages": true,
         "platform": {
-            "php": "8.4.27"
+            "php": "8.4.0"
         },
         "policy": {
             "advisories": {
@@ -159,8 +160,8 @@
         "test:integration": "Integration suite inside the Package-owned disposable MySQL lifecycle (Docker Compose v2)",
         "check:composer": "composer validate --strict",
         "check:platform": "composer check-platform-reqs",
-        "check:php-constraint": "Verify PHP eligibility boundaries using Composer platform simulations",
-        "check:php-runtime": "Verify an actual Stable patch of the expected supported PHP minor",
+        "check:php-constraint": "Verify the technical PHP range using Composer platform simulations",
+        "check:php-runtime": "Verify the running PHP interpreter against the pinned security policy",
         "check:autoload": "Strict optimized production autoload (--no-dev --strict-psr) and load of every src type",
         "check:syntax": "php -l over every Package-owned PHP file",
         "check:whitespace": "Trailing whitespace, CR and final-newline check over Package files",
@@ -172,6 +173,7 @@
         "verify:static": "Every local static, style, documentation, and workflow gate on the currently resolved dependency set",
         "verify": "Canonical Package verification gate set on the currently installed or resolved dependency set; compatibility modes run separately",
         "check:style": "Non-mutating PHP-FIG PER Coding Style 3.1 verification: pinned PER-CS 3.0 fixer rules plus repository-owned checks for every 3.1 delta",
+        "check:per-cs": "Repository-owned PER-CS 3.1 checks only, for PHP minors that PHP CS Fixer does not support yet",
         "format": "Mutating PHP CS Fixer formatter using the repository configuration"
     }
 }

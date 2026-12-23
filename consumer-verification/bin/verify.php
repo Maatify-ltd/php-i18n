@@ -165,9 +165,9 @@ function env(string $name): string
 
 $persistenceVersion = InstalledVersions::getPrettyVersion('maatify/php-persistence');
 same(
-    'transitive Persistence resolves to Stable Major 1',
+    'transitive Persistence resolves to Stable Major 1 from 1.1.0',
     1,
-    preg_match('/^v?1\.[0-9]+\.[0-9]+\z/', $persistenceVersion ?? ''),
+    preg_match('/^v?1\.[1-9][0-9]*\.[0-9]+\z/', $persistenceVersion ?? ''),
 );
 echo sprintf("Persistence dependency: %s\n", $persistenceVersion);
 

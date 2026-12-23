@@ -23,6 +23,12 @@ final readonly class LanguageCode
 {
     public const MAX_LENGTH = 16;
 
+    /**
+     * The characters of the RC.2 trim check. PHP 8.6 added form feed to the trim() default, so
+     * the list is explicit to keep the same codes valid on every supported PHP version.
+     */
+    private const TRIM_CHARACTERS = " \n\r\t\v\0";
+
     private function __construct(
         private ?string $code,
     ) {}
@@ -57,7 +63,7 @@ final readonly class LanguageCode
      */
     public static function tryFromNullable(?string $code): ?self
     {
-        if ($code !== null && (trim($code) === ''
+        if ($code !== null && (trim($code, self::TRIM_CHARACTERS) === ''
             || preg_match('/^[\p{Z}\x{0009}-\x{000D}\x{0085}]*$/uD', $code) !== 0
             || mb_strlen($code, 'UTF-8') > self::MAX_LENGTH
         )) {

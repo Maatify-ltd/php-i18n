@@ -19,7 +19,7 @@ install_condition="The command resolves once \`$target\` is published on Packagi
 
 # All regression variants start with the same test-owned qualification state.
 mkdir -p "$qualified/docs/guides" "$qualified/scripts/ci" "$qualified/schema" "$qualified/examples"
-printf '%s\n' '{"name":"maatify/php-i18n","require":{"maatify/php-persistence":"^1.0"}}' > "$qualified/composer.json"
+printf '%s\n' '{"name":"maatify/php-i18n","require":{"maatify/php-persistence":"^1.1"}}' > "$qualified/composer.json"
 for document in README.md llms.txt I18N_PACKAGE_REFERENCE.md docs/guides/USAGE_GUIDE.md; do
     printf '%s\n' "$artifact_state $prior_state $support_state" > "$qualified/$document"
 done
@@ -32,7 +32,7 @@ cat > "$qualified/CHANGELOG.md" <<EOF
 
 ## [$target]
 
-- Use \`maatify/php-persistence:^1.0\`.
+- Use \`maatify/php-persistence:^1.1\`.
 
 ## [$prior] - 2026-11-14
 
@@ -129,7 +129,7 @@ jq -n --arg ref "$reference" --arg tag "v$target" --arg normalized "1.0.0.0-RC${
 jq '
   {packages:[
     (.packages["maatify/php-i18n"][0] + {"installation-source":"dist","install-path":"../maatify/php-i18n"}),
-    {name:"maatify/php-persistence",version:"v1.0.0","installation-source":"dist"}
+    {name:"maatify/php-persistence",version:"v1.1.0","installation-source":"dist"}
   ]}
 ' "$work/registry.json" > "$work/installed.json"
 cat > "$work/bin/curl" <<'SH'
@@ -242,7 +242,8 @@ expect_installed_failure '.packages += [.packages[0]]' "$installed_error"
 expect_installed_failure '.packages += [.packages[0] | .version = "v1.0.0-rc.2"]' "$installed_error"
 expect_installed_failure '.packages[0]."installation-source" = "source"' "$installed_error"
 expect_installed_failure '.packages[0].version_normalized = "1.0.0.0-RC2"' "$installed_error"
-expect_installed_failure '.packages += [.packages[1] | .version = "v1.0.1"]' 'Expected one installed eligible Persistence record'
+expect_installed_failure '.packages[1].version = "v1.0.0"' 'Expected one installed eligible Persistence record'
+expect_installed_failure '.packages += [.packages[1] | .version = "v1.1.1"]' 'Expected one installed eligible Persistence record'
 touch "$work/linked-content"
 expect_failure 'Expected regular files and directories in the qualified and installed artifacts' pav "$reference"
 rm "$work/linked-content"
