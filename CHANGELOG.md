@@ -10,16 +10,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [1.0.0-rc.3]
 
+### Added
+
+- `I18nBindings::createBuilder()` returns a PHP-DI builder with the I18n bindings. `PhpDiUnavailableException` and the `PHP_DI_UNAVAILABLE` error code report a missing prerequisite.
+- `TranslationKeyPreviewRepositoryInterface` lets a Host inject preview storage. `TranslationKeyPreviewService` still accepts a `PDO`.
+- Optional repository contracts for joined reads, guarded language re-keying and coordinated summary writes. Custom repositories can keep the RC.2 interfaces, whose methods are unchanged. See [Package Reference §5.11](I18N_PACKAGE_REFERENCE.md#511-repository-contracts-mysql-implementations-and-php-di-adapter).
+
 ### Changed
 
 - Exclude repository-development governance files, such as agent instructions and pinned standards copies, from the distributed archives.
 - Declare PHP `^8.4` as the technical requirement. Every PHP version admitted by RC.2 stays eligible. The range no longer encodes PHP security floors, so Hosts choose a patched interpreter.
 - Use Stable `maatify/php-persistence:^1.1` for Ordering, Pagination and Transactions. I18n remains an RC and is the only package that needs an explicit RC allowance for a clean installation.
 - **Breaking for invalid input:** scope and domain `moveToPosition()` reject a non-positive id or position with `I18nInvalidArgumentException` before storage access. RC.2 let the Persistence `InvalidOrderingOperationException` escape, so the exception type, marker interface and message change for that input. Handlers of `InvalidOrderingOperationException` or `PhpPersistenceExceptionInterface` around these calls must catch `I18nInvalidArgumentException`. Handlers of `ValidationMaatifyException` still match. Valid moves are unchanged.
-- PHP-native cached Persistence page DTOs and sort directions require migration from RC.2. Clear and rebuild the cache, or decode entries with the previous installation and store JSON or backing strings before switching to Stable. Page JSON and the `ASC`/`DESC` backing strings remain compatible.
+- **Breaking for older servers:** the RC.3 schema needs MySQL 8.0.17 or later for the `utf8mb4_0900_bin` collation. RC.2 declared no minimum version. Upgrade an older server before applying the schema.
+- Writes now lock rows in the new internal table `maa_i18n_language_write_locks`. A database user with per-table privileges needs `SELECT`, `INSERT` and `UPDATE` on it. Key and translation writes that maintain summaries run one at a time per database, and a Host-owned transaction holds the lock until it ends. Keep such transactions short. Reads take no lock.
+- PHP-native cached Persistence page DTOs and sort directions require migration from RC.2. Clear the affected entries before switching and rebuild them with RC.3 after the switch, or decode them with the RC.2 installation before switching and store JSON or backing strings. Page JSON and the `ASC`/`DESC` backing strings remain compatible.
 
 ### Fixed
 
+- Give every translation grid cell a distinct sort position, so pages over unchanged data neither repeat nor skip cells. Rows that tied in RC.2 can move to another page.
 - Commit every successful write before the call returns when the Host session uses `completion_type` `CHAIN` or `RELEASE`. Previously, later writes could join a chained transaction and be lost, or the server could close the session after the first commit. A `PDO` subclass still needs `NO_CHAIN`; see [Package Reference §7](I18N_PACKAGE_REFERENCE.md#7-transactions-and-concurrency).
 - Keep the same language codes valid on PHP 8.6, whose default `trim()` also removes form feed.
 - Report an explicit capability error when selecting the optional PHP-DI adapter without its prerequisites. Existing Host builders can still register the I18n bindings directly.

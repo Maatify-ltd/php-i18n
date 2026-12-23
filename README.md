@@ -57,7 +57,7 @@ Release Candidate artifact `1.0.0-rc.3` was unpublished at preparation. At prepa
 | `maatify/exceptions` | `^1.1` |
 | `maatify/php-persistence` | `^1.1` (minimum `1.1.0`) |
 | `maatify/shared-common` | `^1.0` |
-| Database | MySQL (InnoDB, `utf8mb4`); MySQL 8.4 is the version exercised by the package verification |
+| Database | MySQL 8.0.17 or later (InnoDB, `utf8mb4`); MySQL 8.4 is the version exercised by the package verification |
 | Optional | `php-di/php-di` and `psr/container` only for the optional PHP-DI adapter (`suggest`) |
 
 ## Installation
