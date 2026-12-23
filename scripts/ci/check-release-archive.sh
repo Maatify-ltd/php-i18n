@@ -33,7 +33,11 @@ for excluded in "${governance[@]}" \
     tests/Integration/TranslationTypeMigrationTest.php \
     tests/Integration/ExactLanguageWritesMigrationTest.php \
     tests/Unit/PhpRuntimeSecurityGateTest.php; do
-    test ! -e "${artifact}/${excluded}" || { echo "${label}: unexpected ${excluded}" >&2; exit 1; }
+    # -e follows links, so -L is needed to see a dangling one.
+    if [[ -e "${artifact}/${excluded}" || -L "${artifact}/${excluded}" ]]; then
+        echo "${label}: unexpected ${excluded}" >&2
+        exit 1
+    fi
 done
 unexpected="$(find "${artifact}" \
     -name '.env' -o -name '.env.*' -o -name auth.json -o -name '*.pem' -o -name '*.key' \
