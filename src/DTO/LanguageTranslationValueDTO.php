@@ -8,7 +8,8 @@ use JsonSerializable;
 
 /**
  * One key with its translation value and type in one exact language scope.
- * A null translation ID means the exact scope has no row.
+ * A null translation ID means the exact scope has no row. In that case
+ * `createdAt` is the creation time of the key instead of the translation.
  */
 
 final readonly class LanguageTranslationValueDTO implements JsonSerializable

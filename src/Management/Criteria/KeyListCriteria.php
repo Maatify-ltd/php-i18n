@@ -15,7 +15,10 @@ final readonly class KeyListCriteria
 {
     /**
      * Rejects an empty or whitespace-only scope code and non-positive IDs
-     * before a query is run.
+     * before a query is run. globalSearch matches part of the domain or key
+     * part, and a blank value is ignored. The Like filters match part of their
+     * column. Surrounding whitespace of the text filters is trimmed when the
+     * query is built.
      *
      * @throws I18nInvalidArgumentException
      */

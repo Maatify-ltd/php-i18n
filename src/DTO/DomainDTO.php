@@ -7,7 +7,8 @@ namespace Maatify\I18n\DTO;
 use JsonSerializable;
 
 /**
- * Immutable domain result value. Its fields describe `id`, `code`, `name`, `description`, `isActive`, `sortOrder`, `createdAt`.
+ * Stored domain governance record. `sortOrder` is its display position and
+ * `createdAt` is a DATETIME in the time zone of the connection that inserted it.
  */
 final readonly class DomainDTO implements JsonSerializable
 {

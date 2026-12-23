@@ -74,6 +74,17 @@ final class ScopeDomainReadTest extends MysqlIntegrationTestCase
         self::assertSame(['auth', 'home'], self::domainCodes($service->listDomainsForScope('ct')));
     }
 
+    public function testListDomainsForScopeSkipsInactiveDomainsAndIgnoresTheScopeState(): void
+    {
+        $this->pdo()->exec("INSERT INTO maa_i18n_domains (code, name, is_active) VALUES ('off', 'Off', 0)");
+        $this->pdo()->exec("INSERT INTO maa_i18n_domain_scopes (scope_code, domain_code) VALUES ('ct', 'off')");
+        $this->pdo()->exec("UPDATE maa_i18n_scopes SET is_active = 0 WHERE code = 'ct'");
+
+        $service = new I18nDomainReadService($this->domains, $this->domainScopes);
+
+        self::assertSame(['home'], self::domainCodes($service->listDomainsForScope('ct')));
+    }
+
     public function testListDomainsForUnknownOrUnmappedScopeIsEmptyAndDoesNotThrow(): void
     {
         $this->pdo()->exec("INSERT INTO maa_i18n_scopes (code, name) VALUES ('free', 'Unmapped')");

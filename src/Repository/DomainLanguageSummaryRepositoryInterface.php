@@ -57,9 +57,8 @@ interface DomainLanguageSummaryRepositoryInterface
      * ========================================================== */
 
     /**
-     * Truncate entire derived table.
-     *
-     * Used in full rebuild.
+     * Delete every row of the derived table for a full rebuild. The deletion
+     * must stay inside the active transaction, so TRUNCATE is not suitable in MySQL.
      */
     public function truncate(): void;
 

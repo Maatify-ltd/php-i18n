@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\I18n\Tests\Integration;
 
 use Maatify\I18n\Exception\InvalidLanguageCodeException;
+use Maatify\I18n\Repository\Mysql\Row;
 use Maatify\I18n\Service\MissingCounterService;
 use Maatify\I18n\Tests\Support\MysqlIntegrationTestCase;
 use PDO;
@@ -123,6 +124,37 @@ final class MissingCounterServiceIntegrationTest extends MysqlIntegrationTestCas
         self::assertFalse($this->translations->hasAnyForLanguage($oldCode));
         self::assertTrue($this->translations->hasAnyForLanguage($newCode));
         self::assertSame($keyStatsBeforeRekey, $this->keyStatsRows());
+    }
+
+    public function testLegacyKeyDeletedCallbackNeedsAFullRebuildToSettleADeletion(): void
+    {
+        $deletedId = $this->createKey('ct', 'home', 'deleted');
+        $keptId = $this->createKey('ct', 'home', 'kept');
+        $this->upsert('en', $deletedId, 'Deleted', null);
+        $this->upsert('en', $keptId, 'Kept', null);
+        $counter = $this->missingCounterService();
+        $withBothKeys = ['total_keys' => 2, 'translated_count' => 2, 'missing_count' => 0];
+
+        $counter->onKeyDeleted($deletedId);
+        self::assertSame($withBothKeys, $this->summary->getRow('ct', 'home', 'en'));
+        self::assertSame([$keptId], $this->keyStatsIds());
+
+        self::assertSame(1, $this->pdo()->exec('DELETE FROM maa_i18n_keys WHERE id = ' . $deletedId));
+        $counter->onKeyDeleted($deletedId);
+        self::assertSame($withBothKeys, $this->summary->getRow('ct', 'home', 'en'));
+
+        $this->rebuilder->fullRebuild();
+        self::assertSame(
+            ['total_keys' => 1, 'translated_count' => 1, 'missing_count' => 0],
+            $this->summary->getRow('ct', 'home', 'en'),
+        );
+        self::assertSame([$keptId], $this->keyStatsIds());
+    }
+
+    /** @return list<int> */
+    private function keyStatsIds(): array
+    {
+        return array_map(static fn(array $row): int => Row::int($row, 'key_id'), $this->keyStatsRows());
     }
 
     private function missingCounterService(): MissingCounterService

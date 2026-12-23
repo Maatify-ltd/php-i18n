@@ -8,12 +8,12 @@ use Maatify\I18n\Exception\I18nInvalidArgumentException;
 
 /**
  * Intent: change the descriptive metadata of a domain. `null` leaves a
- * field untouched; at least one field must change.
+ * field untouched, so a stored description can be emptied but not reset to null.
  */
 final readonly class UpdateDomainMetadataCommand
 {
     /**
-     * Requires a positive ID and at least one changed field. A supplied name
+     * Requires a positive ID and at least one supplied field. A supplied name
      * must be non-blank and no longer than 128 characters; null leaves a field
      * unchanged.
      *

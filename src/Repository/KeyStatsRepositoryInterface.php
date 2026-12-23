@@ -73,7 +73,10 @@ interface KeyStatsRepositoryInterface
      */
     public function rebuildForKey(int $keyId): void;
 
-    /** Clears the derived key-stats table before a complete rebuild. */
+    /**
+     * Delete every row of the derived table before a full rebuild. The deletion
+     * must stay inside the active transaction, so TRUNCATE is not suitable in MySQL.
+     */
     public function truncate(): void;
 
     /** Recomputes every key's translated count from authoritative translations. */

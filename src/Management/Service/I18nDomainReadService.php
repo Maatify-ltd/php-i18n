@@ -9,7 +9,7 @@ use Maatify\I18n\Repository\DomainScopeRepositoryInterface;
 use Maatify\I18n\DTO\DomainCollectionDTO;
 
 /**
- * Coordinates I18n services and reads domain records through package repository contracts.
+ * Reads the domains assigned to a scope, for selectors.
  */
 final readonly class I18nDomainReadService
 {
@@ -19,11 +19,12 @@ final readonly class I18nDomainReadService
     ) {}
 
     /**
-     * List domains allowed for a given scope.
+     * List the active domains assigned to a scope, in display order.
      *
-     * - FAIL-SOFT by design
-     * - No exceptions on invalid scope
-     * - Used by Admin UI (select domain by scope)
+     * Only the stored assignments of the scope code are read: neither the
+     * existence nor the active state of the scope record is checked. The
+     * collection is empty when no assignment leads to an active domain. Storage
+     * failures propagate.
      */
     public function listDomainsForScope(string $scopeCode): DomainCollectionDTO
     {

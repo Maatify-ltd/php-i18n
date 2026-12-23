@@ -21,7 +21,7 @@ use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
 use PDO;
 
 /**
- * Persists and reads translation query records through the package-owned MySQL schema.
+ * Reads paginated key and translation lists through the package-owned MySQL schema.
  */
 final readonly class MysqlTranslationQueryRepository implements TranslationQueryRepositoryInterface
 {

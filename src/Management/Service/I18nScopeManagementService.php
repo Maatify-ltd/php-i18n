@@ -45,6 +45,8 @@ final readonly class I18nScopeManagementService
     ) {}
 
     /**
+     * Create a scope at the end of the display order.
+     *
      * @return int id of the new scope (appended to the display order)
      *
      * @throws ScopeAlreadyExistsException
@@ -110,10 +112,14 @@ final readonly class I18nScopeManagementService
     }
 
     /**
+     * Change the code of a scope that no assignment or key uses. A used scope
+     * is rejected even when newCode equals the current code. The code is stored
+     * as supplied, without trimming.
+     *
      * @throws ScopeNotFoundException
      * @throws ScopeInUseException  the current code is used by mappings or keys
      * @throws ScopeAlreadyExistsException the new code is taken
-     * @throws I18nInvalidArgumentException when id or newCode is invalid
+     * @throws I18nInvalidArgumentException when id is not positive, or newCode is blank or longer than 32 characters
      */
     public function changeCode(int $id, string $newCode): void
     {

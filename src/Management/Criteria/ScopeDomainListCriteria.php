@@ -14,7 +14,10 @@ final readonly class ScopeDomainListCriteria
 {
     /**
      * Rejects an empty or whitespace-only scope code and non-positive IDs;
-     * null filters are omitted.
+     * null filters are omitted. globalSearch matches part of the code, name or
+     * description, and a blank value is ignored. code and name match the whole
+     * value. Surrounding whitespace of these three filters is trimmed when the
+     * query is built. assigned selects only assigned or only unassigned domains.
      *
      * @throws I18nInvalidArgumentException
      */

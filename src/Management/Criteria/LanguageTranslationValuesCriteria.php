@@ -16,6 +16,10 @@ final readonly class LanguageTranslationValuesCriteria
 {
     /**
      * Requires a technically valid exact language code without normalization.
+     * globalSearch matches part of the scope, domain, key part or value, and a
+     * blank value is ignored. The Like filters match part of their column, and
+     * valueLike excludes missing translations. Surrounding whitespace of the
+     * text filters is trimmed when the query is built. id is the key ID.
      *
      * @throws I18nInvalidArgumentException
      */

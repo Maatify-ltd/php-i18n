@@ -8,7 +8,7 @@ use Maatify\I18n\Repository\ScopeRepositoryInterface;
 use Maatify\I18n\DTO\ScopeCollectionDTO;
 
 /**
- * Coordinates I18n services and reads scope records through package repository contracts.
+ * Lists scopes in display order, for administration and selectors.
  */
 final readonly class I18nScopeReadService
 {
@@ -17,11 +17,8 @@ final readonly class I18nScopeReadService
     ) {}
 
     /**
-     * Read-only list of all scopes.
-     *
-     * - FAIL-SOFT by design
-     * - No policy enforcement here
-     * - Kernel returns full truth; UI decides what to render
+     * List all scopes, active and inactive. No scopes yields an empty
+     * collection; storage failures propagate.
      */
     public function listScopes(): ScopeCollectionDTO
     {
@@ -29,11 +26,8 @@ final readonly class I18nScopeReadService
     }
 
     /**
-     * List only ACTIVE scopes.
-     *
-     * - Intended for UI selectors and runtime filtering
-     * - FAIL-SOFT by design
-     * - No policy enforcement (policy applies at domain level)
+     * List only active scopes. None yields an empty collection; storage
+     * failures propagate.
      */
     public function listActiveScopes(): ScopeCollectionDTO
     {

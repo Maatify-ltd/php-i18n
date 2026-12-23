@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Serialize initial scope and domain display order allocation.
 - Roll back failed preview activations and support injected preview storage. The built-in storage keeps the deadline instant in UTC, and an invalid stored target keeps the decoding or validation error as its cause.
 - Reject invalid stored activity flags and malformed language filter lists. Measure UTF-8 input lengths independently of Host encoding.
+- Correct source documentation of governance errors, list filters, the active-domain list, and the legacy `onKeyDeleted` callback. Behavior is unchanged.
 - Remove an undeclared use of the `ctype` extension, so the package runs on PHP builds without it.
 - State the supported PHP-DI and `psr/container` versions for the optional adapter, and link the security policy in the Composer metadata.
 - Correct the coverage rebuild procedure after authorized manual key deletion.

@@ -31,6 +31,8 @@ final readonly class TranslationKeyPreviewService
      * Persists a new preview. Expiry is exclusive and must be in the future.
      *
      * @param array<array-key, mixed> $targets A non-empty list of PreviewTarget objects.
+     * @throws I18nInvalidArgumentException when targets or expiry violate these rules, or the expiry year is
+     *         outside 1000-9999 in UTC
      */
     public function activate(array $targets, DateTimeImmutable $expiresAt): TranslationKeyPreviewDTO
     {

@@ -36,8 +36,9 @@ use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
  * the same row before checking usage, so "unused -> usage created -> code
  * changed" cannot orphan keys. The repository enforces uniqueness against the
  * current write and reports duplicates as
- * {@see TranslationKeyAlreadyExistsException}. Built-in writes take the
- * summary lock before governance, key, and language locks.
+ * {@see TranslationKeyAlreadyExistsException}. Every mutation here
+ * except updateKeyDescription() takes the summary lock before governance, key,
+ * and language locks when the summary repository provides one.
  */
 final readonly class TranslationWriteService
 {
@@ -50,9 +51,16 @@ final readonly class TranslationWriteService
     ) {}
 
     /**
+     * Create a key whose target passes the governance policy, and update the
+     * derived counters in the same transaction.
+     *
      * @return int id of the new key
      *
+     * @throws \Maatify\I18n\Exception\ScopeNotAllowedException when the policy rejects the scope
+     * @throws \Maatify\I18n\Exception\DomainNotAllowedException when the policy rejects the domain
+     * @throws \Maatify\I18n\Exception\DomainScopeViolationException when the domain is not assigned to the scope
      * @throws TranslationKeyAlreadyExistsException
+     * @throws TranslationKeyCreateFailedException when a repository returns no positive id
      */
     public function createKey(CreateKeyCommand $command): int
     {
@@ -80,8 +88,15 @@ final readonly class TranslationWriteService
     }
 
     /**
+     * Rename or move a key. The target must pass the governance policy even when
+     * its scope and domain do not change; the current scope and domain are not
+     * checked. Translations keep the key ID, and a move rebuilds the derived
+     * summaries of both scope/domain pairs in the same transaction.
+     *
      * @throws TranslationKeyNotFoundException
-     * @throws I18nInvalidArgumentException when keyId is not positive
+     * @throws \Maatify\I18n\Exception\ScopeNotAllowedException when the policy rejects the target scope
+     * @throws \Maatify\I18n\Exception\DomainNotAllowedException when the policy rejects the target domain
+     * @throws \Maatify\I18n\Exception\DomainScopeViolationException when the target domain is not assigned to the scope
      * @throws TranslationKeyAlreadyExistsException
      */
     public function renameKey(RenameKeyCommand $command): void
@@ -152,9 +167,13 @@ final readonly class TranslationWriteService
      *
      * `languageCode === null` is the exact unlocalized scope. The code is
      * checked against the technical storage contract only (ADR-019); whether
-     * the language exists / is active / is supported is Host policy.
+     * the language exists / is active / is supported is Host policy. The value
+     * and type are replaced together, so a null type clears a stored type.
+     *
+     * @return int id of the inserted or updated translation row
      *
      * @throws TranslationKeyNotFoundException
+     * @throws TranslationUpsertFailedException when a repository returns no positive id
      * @throws \PDOException when the MySQL write or transaction fails
      */
     public function upsertTranslation(UpsertTranslationCommand $command): int
@@ -250,7 +269,7 @@ final readonly class TranslationWriteService
      * rename. I18n does not validate either code semantically; it fails hard
      * when `$newCode` already owns translations so no rows are merged or lost.
      *
-     * @return int number of re-keyed translations
+     * @return int number of re-keyed translations; 0 without any storage access when both codes are equal
      *
      * @throws \Maatify\I18n\Exception\InvalidLanguageCodeException
      * @throws LanguageCodeAlreadyInUseException

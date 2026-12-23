@@ -12,7 +12,7 @@ use Maatify\I18n\Repository\I18nOperationalStatsRepositoryInterface;
 use PDO;
 
 /**
- * Persists and reads i18n operational stats records through the package-owned MySQL schema.
+ * Reads operational counts and coverage through the package-owned MySQL schema.
  */
 final readonly class MysqlI18nOperationalStatsRepository implements I18nOperationalStatsRepositoryInterface
 {

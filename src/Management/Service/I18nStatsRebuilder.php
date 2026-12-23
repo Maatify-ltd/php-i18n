@@ -21,15 +21,13 @@ final readonly class I18nStatsRebuilder
     ) {}
 
     /**
-     * Full rebuild for BOTH derived layers.
-     *
-     * This MUST be DB-driven (INSERT..SELECT / GROUP BY) inside repositories.
-     *
-     * Required repository ops:
-     * - DomainLanguageSummaryRepositoryInterface::truncate()
-     * - DomainLanguageSummaryRepositoryInterface::rebuildAll()
-     * - KeyStatsRepositoryInterface::truncate()
-     * - KeyStatsRepositoryInterface::rebuildAll()
+     * Clear and rebuild the language summary and the key stats in one
+     * transaction, joining a Host transaction when one is active. The result
+     * depends only on the stored keys and translations, so a repeated run gives
+     * the same facts. With the built-in summary repository, the rebuild holds
+     * the summary write lock until the transaction ends. Key creation, renames
+     * and moves, translation upserts and deletes, and language-code re-keying
+     * take the same lock; key description updates do not.
      */
     public function fullRebuild(): void
     {
