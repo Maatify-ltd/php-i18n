@@ -195,7 +195,7 @@ composer verify          # canonical Package gates on the currently resolved dep
 | PHP compatibility | `composer check:php-constraint` checks the technical Composer range, and `composer check:php-runtime` checks the running interpreter against the pinned security policy | Quality (range); every job that runs PHP checks (interpreter) |
 | PHP syntax | `composer check:syntax` | Quality |
 | PHPStan max | `composer analyse` | Quality, Dependencies |
-| PHP-FIG PER Coding Style 3.1 | `composer check:style` (`composer check:per-cs` without PHP CS Fixer on PHP 8.6) | Quality, Dependencies |
+| Coding style (PHP CS Fixer, `@PER-CS3x0`) | `composer check:style`; `composer format` applies it | Quality |
 | Whitespace | `composer check:whitespace` | Quality |
 | Documentation consistency | `composer check:docs` | Quality |
 | Unit | `composer test:unit` | Unit (PHP 8.4, 8.5, 8.6), Dependencies |

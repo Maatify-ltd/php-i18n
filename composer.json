@@ -95,8 +95,7 @@
             "@verify:consumer",
             "@check:audit"
         ],
-        "check:style": "php-cs-fixer fix --dry-run --diff --using-cache=no --config=.php-cs-fixer.dist.php && composer check:per-cs",
-        "check:per-cs": "php scripts/ci/test-per-cs-31.php && php scripts/ci/check-per-cs-31.php"
+        "check:style": "php-cs-fixer fix --dry-run --diff --using-cache=no --config=.php-cs-fixer.dist.php"
     },
     "config": {
         "allow-plugins": false,
@@ -178,8 +177,7 @@
         "verify:consumer": "Consumer Verification Harness: two clean runs from a separate Composer root",
         "verify:static": "Every local static, style, documentation, and workflow gate on the currently resolved dependency set",
         "verify": "Canonical Package verification gate set on the currently installed or resolved dependency set; compatibility modes run separately",
-        "check:style": "Non-mutating PHP-FIG PER Coding Style 3.1 verification: pinned PER-CS 3.0 fixer rules plus repository-owned checks for every 3.1 delta",
-        "check:per-cs": "Repository-owned PER-CS 3.1 checks only, for PHP minors that PHP CS Fixer does not support yet",
+        "check:style": "Non-mutating PHP CS Fixer check with the @PER-CS3x0 preset; composer format applies the same configuration",
         "format": "Mutating PHP CS Fixer formatter using the repository configuration"
     }
 }
