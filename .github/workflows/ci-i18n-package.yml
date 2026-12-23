@@ -86,7 +86,7 @@ jobs:
       - name: PHPStan (level max)
         run: composer analyse
 
-      - name: PHP-FIG PER Coding Style 3.1
+      - name: Coding style
         run: composer check:style
 
       - name: Whitespace
@@ -207,11 +207,6 @@ jobs:
 
       - name: PHPStan (level max)
         run: composer analyse
-
-      # PHP CS Fixer does not support PHP 8.6 yet. The verdict concerns the source, so the
-      # fixer runs on 8.4 and the repository-owned checks also run on 8.6.
-      - name: PHP-FIG PER Coding Style 3.1
-        run: composer ${{ matrix.php == '8.6' && 'check:per-cs' || 'check:style' }}
 
       - name: Unit suite
         run: composer test:unit
