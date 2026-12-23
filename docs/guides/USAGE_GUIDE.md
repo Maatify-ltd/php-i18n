@@ -12,11 +12,20 @@ composer require maatify/php-i18n:1.0.0-rc.3@RC
 
 If your Composer root directly requires a Persistence RC, remove that root requirement when I18n is the only consumer. If your application calls Persistence directly, update its root constraint to a compatible Stable range and verify the dependency graph.
 
-Before upgrading from I18n RC.2, clear and rebuild caches containing PHP-native serialized Persistence pagination results or sort-direction enums. If the cached values must be retained, decode them with the original installation before switching dependencies, then export pagination results as JSON and sort directions as their backing strings. This applies to the transitive Persistence RC.1 shipped with I18n RC.2 and to Hosts that used Persistence RC.2 directly. The Stable enum retains the `ASC` and `DESC` constants and backing strings, but uses the enum case names `Asc` and `Desc`. The page JSON contract is preserved. See the [Persistence Stable migration notes](https://github.com/Maatify-ltd/php-persistence/blob/v1.0.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
+RC.3 cannot read cache entries that hold PHP-native serialized Persistence pagination results or sort-direction enums written under I18n RC.2. Handle them in one of two ways:
+
+- **Discard them:** stop the RC.2 writers and clear the affected entries before switching to RC.3. Rebuild the cache with RC.3 after the switch. Entries rebuilt by the RC.2 installation have the old format again.
+- **Keep their values:** before the switch, decode the entries with the RC.2 installation. Store pagination results as JSON and sort directions as their backing strings.
+
+This applies to the transitive Persistence RC.1 shipped with I18n RC.2 and to Hosts that used Persistence RC.2 directly. The Stable enum retains the `ASC` and `DESC` constants and backing strings, but uses the enum case names `Asc` and `Desc`. The page JSON contract is preserved. See the [Persistence Stable migration notes](https://github.com/Maatify-ltd/php-persistence/blob/v1.0.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#16-rc2-sort-direction-migration).
 
 For the earlier releases, see the [`1.0.0-rc.2` guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md) or the [`1.0.0-rc.1` guide](https://github.com/Maatify-ltd/php-i18n/blob/v1.0.0-rc.1/docs/guides/USAGE_GUIDE.md).
 
 ### RC.3 schema upgrade
+
+The upgraded schema needs MySQL 8.0.17 or later, the first version with the `utf8mb4_0900_bin` collation. The Package verification runs on MySQL 8.4. Check the server version first: on an older server the migration fails at its first `ALTER TABLE`, before it changes any stored table.
+
+RC.3 also writes to a new internal table, `maa_i18n_language_write_locks`. If the application's database user has privileges on individual tables, grant it `SELECT`, `INSERT` and `UPDATE` on this table after the migration and before enabling RC.3. Without them, translation writes, key creation and renames, and scope and domain creation and moves fail.
 
 For an existing RC.1 or RC.2 database, back up the I18n tables and pause traffic from the previous version. Apply [the exact-language migration](../../schema/migrations/2026-11-18-exact-language-writes.sql) to the I18n database before enabling RC.3. Run the migration outside an open transaction with a MySQL client that stops on the first error.
 

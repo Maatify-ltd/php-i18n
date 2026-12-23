@@ -391,7 +391,7 @@ Duplicate races end in the Package exception, never a raw PDO error: the databas
 - **Authority:** [schema/schema.i18n.sql](schema/schema.i18n.sql) is the fresh-install schema authority: eight tables, an `id` primary key on each, column comments and documented policies. A Host copy of it is a projection, never a second design source.
 - **Fresh installation:** apply the file to a fresh database, for example with `PDO::exec` over its contents. **It begins with `DROP TABLE IF EXISTS` for all eight tables**, so applying it to a database that already holds I18n data destroys that data.
 - **Translation type column:** `VARCHAR(32) NULL COLLATE utf8mb4_bin`, protected by a check constraint, with no index. It is not part of translation identity, uniqueness or generated language identity.
-- **Engine:** MySQL with InnoDB, `utf8mb4`, generated stored columns, `CHECK` constraints and `COLLATE utf8mb4_0900_bin` on language codes (MySQL 8.4 is the version exercised by the Package verification).
+- **Engine:** MySQL 8.0.17 or later with InnoDB, `utf8mb4`, generated stored columns, `CHECK` constraints and `COLLATE utf8mb4_0900_bin` on language codes. That collation sets the minimum version. MySQL 8.4 is the version exercised by the Package verification.
 - **Governance flags:** Scope and domain activity accepts only the stored values 0 and 1. Invalid stored flags raise `I18nStorageException` during hydration.
 - **Existing installations:** use the [RC.3 schema upgrade](docs/guides/USAGE_GUIDE.md#rc3-schema-upgrade).
 - **Tables:** `maa_i18n_scopes`, `maa_i18n_domains`, `maa_i18n_domain_scopes`, `maa_i18n_keys`, `maa_i18n_translations`, `maa_i18n_domain_language_summary` (derived), `maa_i18n_key_stats` (derived), and `maa_i18n_language_write_locks` (internal).
